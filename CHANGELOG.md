@@ -2,6 +2,18 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.4.0] — 2026-12-23
+
+### Added — Phase 4 (voice)
+- Local voice engines behind an optional `[voice]` extra: faster-whisper speech-to-text, Piper text-to-speech, openWakeWord wake word. Models are downloaded only by `python -m jarvis.modules.voice download`, load on first use and unload when idle. See ADR 0005.
+- API: `GET /voice/status`, `POST /voice/transcribe` (10 MB, 120 s, rate-limited), `POST /voice/speak` (1,000 characters, rate-limited), WebSocket `/voice/wake` (token as first message, origin check, frame and duration limits).
+- Settings: read replies aloud (when I speak / always / never), send as soon as I stop talking, wake word.
+- Web: mic button with hold-to-talk or click-to-toggle, Esc to cancel, spoken replies with barge-in and a Stop speaking button, hands-free recording after the wake word, Settings → Voice (engine status, test voice, microphone choice), and a red “Mic on” indicator with one-click mute.
+- Scripted test-only voice engines (`JARVIS_VOICE_FAKE`, refused outside `JARVIS_ENV=test`); Chromium fake microphone in Playwright; live voice test.
+
+### Changed
+- Content Security Policy allows `blob:` media for spoken replies.
+
 ## [0.3.0] — 2026-12-23
 
 ### Added — Phase 3 (conversational engine)

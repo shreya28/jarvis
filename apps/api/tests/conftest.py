@@ -46,6 +46,9 @@ def _test_settings(**overrides: object) -> Settings:
         "xai_api_key": None,
         "default_model": None,
         "ollama_base_url": "http://127.0.0.1:9",
+        # Voice engines look in an empty folder, so tests never load real speech models.
+        "voice_model_dir": API_ROOT / ".no-voice-models",
+        "voice_fake": False,
         **overrides,
     }
     return base.model_copy(update=data)

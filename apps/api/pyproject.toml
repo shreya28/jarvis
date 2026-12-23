@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-api"
-version = "0.3.0"
+version = "0.4.0"
 description = "JARVIS core API: modular monolith for the personal AI operating system."
 requires-python = ">=3.11"
 dependencies = [
@@ -27,6 +27,12 @@ dev = [
   "ruff>=0.6",
   "mypy>=1.11",
   "pip-audit>=2.7",
+]
+# Local voice engines (Phase 4). Optional: the API runs without them and reports voice as "not installed".
+voice = [
+  "faster-whisper>=1.2,<2",
+  "piper-tts>=1.9,<2",
+  "openwakeword>=0.6,<0.7",
 ]
 
 [build-system]
@@ -59,6 +65,11 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["jarvis.modules.*", "jarvis.db.*"]
 disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+# Voice engines ship without type information.
+module = ["faster_whisper.*", "piper_tts.*", "openwakeword.*", "numpy.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

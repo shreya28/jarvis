@@ -17,6 +17,9 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3040",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // A fake microphone (a steady tone) so voice tests need no hardware and no permission prompt.
+    permissions: ["microphone"],
+    launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
   },
   projects: [
     { name: "setup", testMatch: /global\.setup\.ts/ },

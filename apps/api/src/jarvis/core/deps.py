@@ -64,6 +64,10 @@ async def get_current_user(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
     """Valid token AND the session is still live AND the user is active (logout takes effect at once)."""
+    return await user_for_claims(session, claims)
+
+
+async def user_for_claims(session: AsyncSession, claims: AccessClaims) -> User:
     row = (
         await session.execute(
             select(User, AuthSession.revoked_at)

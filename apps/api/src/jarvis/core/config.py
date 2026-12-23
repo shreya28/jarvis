@@ -26,7 +26,10 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
+
+
+PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
 
 
 class Environment(StrEnum):
@@ -72,7 +75,32 @@ class Settings(BaseSettings):
     )
     llm_timeout_seconds: float = Field(default=120, ge=5, le=600, alias="JARVIS_LLM_TIMEOUT_SECONDS")
 
-    @field_validator("gemini_api_key", "openrouter_api_key", "xai_api_key", "default_model", mode="before")
+    # ---- Voice (Phase 4). Engines run locally; models are fetched only by
+    #      `python -m jarvis.modules.voice download`. ----
+    voice_model_dir: Path | None = Field(default=None, alias="JARVIS_VOICE_MODEL_DIR")
+    stt_model: str = Field(default="base.en", alias="JARVIS_STT_MODEL")
+    stt_language: str = Field(default="en", alias="JARVIS_STT_LANGUAGE")
+    tts_voice: str = Field(
+        default="en_GB-alan-medium",
+        pattern=r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$",
+        alias="JARVIS_TTS_VOICE",
+    )
+    wake_word: str = Field(default="hey_jarvis", alias="JARVIS_WAKE_WORD")
+    wake_threshold: float = Field(default=0.5, gt=0, lt=1, alias="JARVIS_WAKE_THRESHOLD")
+    voice_idle_unload_seconds: int = Field(
+        default=300, ge=30, le=86_400, alias="JARVIS_VOICE_IDLE_UNLOAD_SECONDS"
+    )
+    # TEST ONLY: scripted voice engines for automated tests. Refused outside JARVIS_ENV=test.
+    voice_fake: bool = Field(default=False, alias="JARVIS_VOICE_FAKE")
+
+    @field_validator(
+        "gemini_api_key",
+        "openrouter_api_key",
+        "xai_api_key",
+        "default_model",
+        "voice_model_dir",
+        mode="before",
+    )
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
@@ -98,12 +126,21 @@ class Settings(BaseSettings):
         key = self.secret_key.get_secret_value()
         if len(key) < 32:
             raise ValueError("JARVIS_SECRET_KEY must be at least 32 characters")
+        if self.voice_fake and self.env is not Environment.TEST:
+            raise ValueError("JARVIS_VOICE_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.env is Environment.PRODUCTION:
             if "*" in self.cors_origins:
                 raise ValueError("Wildcard CORS origin is not allowed in production")
             if self.enable_docs:
                 raise ValueError("API docs must be disabled in production")
         return self
+
+    @property
+    def effective_voice_model_dir(self) -> Path:
+        if self.voice_model_dir is not None:
+            return self.voice_model_dir
+        base = ENV_FILE.parent if ENV_FILE is not None else Path.cwd()
+        return base / "data" / "models"
 
     @property
     def docs_enabled(self) -> bool:

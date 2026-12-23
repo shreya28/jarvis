@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, MessageSquarePlus, Pencil, Search, Square, Trash2, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowUp, Loader2, MessageSquarePlus, Mic, Pencil, Search, Square, Trash2, VolumeX, Wrench } from "lucide-react";
 import { MessageView, toolLabel } from "@/components/chat/message-view";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { Markdown } from "@/components/chat/markdown";
@@ -21,6 +21,11 @@ import {
 } from "@/lib/chat";
 import { cn } from "@/lib/cn";
 import { relativeTime } from "@/lib/format";
+import { MIN_RECORDING_MS, Recording, micErrorMessage, openMic, voice } from "@/lib/voice";
+import { useVoice } from "@/lib/voice-context";
+
+type RecState = "idle" | "starting" | "recording" | "transcribing";
+const HOLD_MS = 400;
 
 type Live = {
   text: string;
@@ -114,6 +119,11 @@ export function ChatWorkspace() {
   const stickRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const skipLoadRef = useRef<string | null>(null);
+  const vox = useVoice();
+  const [rec, setRec] = useState<RecState>("idle");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recordingRef = useRef<Recording | null>(null);
+  const pressAtRef = useRef<number | null>(null);
 
   const refreshList = useCallback(async (q = "") => {
     try {
@@ -173,7 +183,7 @@ export function ChatWorkspace() {
   const streaming = live !== null;
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, opts: { spoken?: boolean } = {}) => {
       const content = text.trim();
       if (!content || streaming) return;
       setSendError(null);
@@ -242,12 +252,21 @@ export function ChatWorkspace() {
                 });
                 break;
               case "done":
-              case "error":
+              case "error": {
                 setMessages((m) => [...(m ?? []), ev.data.message]);
                 setLive(null);
                 setOrb(ev.event === "done" ? "completed" : "error");
                 setAnnounce(ev.event === "done" ? "Reply ready." : "The reply failed.");
+                const say = vox.prefs.speak_replies;
+                if (ev.event === "done" && (say === "always" || (say === "voice" && opts.spoken))) {
+                  setOrb("speaking");
+                  vox
+                    .speak(ev.data.message.content)
+                    .catch(() => setVoiceError("The reply could not be spoken. Check Settings → Voice."))
+                    .finally(() => setOrb((o) => (o === "speaking" ? "completed" : o)));
+                }
                 break;
+              }
             }
           },
           controller.signal,
@@ -289,10 +308,120 @@ export function ChatWorkspace() {
         }
       }
     },
-    [current, streaming, router, refreshList, query],
+    [current, streaming, router, refreshList, query, vox],
   );
 
   const stop = () => abortRef.current?.abort();
+
+  // ---- Voice: push-to-talk, wake word, barge-in -------------------------------------------------
+  const { setCapture, stopSpeaking, onWake, onMute } = vox;
+
+  const finishRecording = useCallback(async () => {
+    const recording = recordingRef.current;
+    if (!recording) return;
+    recordingRef.current = null;
+    if (recording.elapsedMs < MIN_RECORDING_MS) {
+      recording.cancel();
+      setCapture("record", false);
+      setRec("idle");
+      setOrb("idle");
+      setVoiceError("That was too short. Hold the mic while you speak, or click it once to start and again to stop.");
+      return;
+    }
+    setRec("transcribing");
+    setOrb("processing");
+    const audio = await recording.stop();
+    setCapture("record", false);
+    try {
+      const { text } = await voice.transcribe(audio);
+      const said = text.trim();
+      setRec("idle");
+      if (!said) {
+        setOrb("idle");
+        setVoiceError("I didn't catch that. Try again a little closer to the microphone.");
+        return;
+      }
+      setAnnounce(`Heard: ${said}`);
+      if (vox.prefs.voice_auto_send) {
+        void send(said, { spoken: true });
+      } else {
+        setOrb("idle");
+        setDraft((d) => (d.trim() ? `${d.trimEnd()} ${said}` : said));
+        inputRef.current?.focus();
+      }
+    } catch (e) {
+      setRec("idle");
+      setOrb("error");
+      setVoiceError(e instanceof ApiError ? e.message : "Transcription failed.");
+    }
+  }, [setCapture, send, vox.prefs.voice_auto_send]);
+
+  const cancelRecording = useCallback(() => {
+    recordingRef.current?.cancel();
+    recordingRef.current = null;
+    setCapture("record", false);
+    setRec("idle");
+    setOrb("idle");
+  }, [setCapture]);
+
+  const startRecording = useCallback(
+    async (handsFree = false) => {
+      if (recordingRef.current || streaming) return;
+      stopSpeaking(); // barge-in: talking over JARVIS cuts it off
+      setVoiceError(null);
+      setRec("starting");
+      try {
+        const stream = await openMic();
+        const recording = new Recording(
+          stream,
+          handsFree ? { autoStop: { silenceMs: 1200, maxMs: 12_000 }, onAutoStop: () => void finishRecording() } : {},
+        );
+        recordingRef.current = recording;
+        setCapture("record", true);
+        setRec("recording");
+        setOrb("listening");
+        setAnnounce("Listening.");
+      } catch (err) {
+        setRec("idle");
+        setVoiceError(micErrorMessage(err));
+      }
+    },
+    [streaming, stopSpeaking, setCapture, finishRecording],
+  );
+
+  useEffect(() => onWake(() => void startRecording(true)), [onWake, startRecording]);
+  useEffect(() => onMute(cancelRecording), [onMute, cancelRecording]);
+  useEffect(() => () => recordingRef.current?.cancel(), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (recordingRef.current) cancelRecording();
+      else if (vox.speaking) stopSpeaking();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cancelRecording, stopSpeaking, vox.speaking]);
+
+  const micDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    if (recordingRef.current) {
+      pressAtRef.current = null;
+      void finishRecording();
+    } else if (rec === "idle") {
+      pressAtRef.current = Date.now();
+      void startRecording();
+    }
+  };
+  const micUp = () => {
+    const at = pressAtRef.current;
+    pressAtRef.current = null;
+    if (at !== null && Date.now() - at >= HOLD_MS) void finishRecording(); // held: release sends
+  };
+  const micKey = (e: React.MouseEvent) => {
+    if (e.detail !== 0) return; // pointer clicks are handled by down/up; this is Enter/Space
+    if (recordingRef.current) void finishRecording();
+    else if (rec === "idle") void startRecording();
+  };
 
   const lastUserText = useMemo(
     () => [...(messages ?? [])].reverse().find((m) => m.role === "user")?.content ?? "",
@@ -531,6 +660,11 @@ export function ChatWorkspace() {
                 <Alert requestId={sendError.requestId}>{sendError.message}</Alert>
               </div>
             )}
+            {voiceError && (
+              <div className="mb-2">
+                <Alert>{voiceError}</Alert>
+              </div>
+            )}
             <div className="flex items-end gap-2 rounded-[var(--radius-lg)] border border-border bg-surface px-3 py-2 focus-within:border-accent">
               <label htmlFor="composer" className="sr-only">
                 Message JARVIS
@@ -552,6 +686,40 @@ export function ChatWorkspace() {
                 className="max-h-48 min-h-[2.25rem] flex-1 resize-none bg-transparent py-1.5 text-[15px] text-ink outline-none placeholder:text-muted"
                 style={{ fieldSizing: "content" } as React.CSSProperties}
               />
+              {vox.speaking && (
+                <Button type="button" variant="outline" className="h-9 px-3" onClick={stopSpeaking} aria-label="Stop speaking">
+                  <VolumeX className="size-4" aria-hidden />
+                </Button>
+              )}
+              {!streaming && (
+                <button
+                  type="button"
+                  onPointerDown={micDown}
+                  onPointerUp={micUp}
+                  onPointerCancel={micUp}
+                  onClick={micKey}
+                  onContextMenu={(e) => e.preventDefault()}
+                  disabled={rec === "starting" || rec === "transcribing"}
+                  aria-pressed={rec === "recording"}
+                  aria-label={
+                    rec === "recording" ? "Stop recording and send" : rec === "transcribing" ? "Transcribing" : "Speak a message"
+                  }
+                  className={cn(
+                    "inline-flex size-9 shrink-0 touch-none items-center justify-center rounded-[var(--radius-md)] border transition-colors select-none disabled:opacity-60",
+                    rec === "recording"
+                      ? "border-danger bg-danger/15 text-danger"
+                      : "border-border text-ink-2 hover:border-border-strong hover:text-ink",
+                  )}
+                >
+                  {rec === "transcribing" || rec === "starting" ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                  ) : rec === "recording" ? (
+                    <Square className="size-3.5 fill-current" aria-hidden />
+                  ) : (
+                    <Mic className="size-4" aria-hidden />
+                  )}
+                </button>
+              )}
               {streaming ? (
                 <Button type="button" variant="outline" className="h-9 px-3" onClick={stop} aria-label="Stop reply">
                   <Square className="size-3.5 fill-current" aria-hidden />
@@ -569,7 +737,13 @@ export function ChatWorkspace() {
                 onChange={(ref) => void changeModel(ref)}
                 disabled={!current || streaming}
               />
-              <p className="text-[11px] text-muted">Enter to send · Shift+Enter for a new line</p>
+              <p className="text-[11px] text-muted" aria-live="polite">
+                {rec === "recording"
+                  ? "Listening… click the square (or release) to send · Esc to cancel"
+                  : rec === "transcribing"
+                    ? "Transcribing…"
+                    : "Enter to send · Shift+Enter for a new line · Hold or click the mic to talk"}
+              </p>
             </div>
           </form>
         </div>

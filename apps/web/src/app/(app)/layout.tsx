@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useMotionPrefs } from "@/lib/motion-prefs";
 import { NotificationsProvider } from "@/lib/notifications-context";
 import { useTheme } from "@/lib/theme";
+import { VoiceProvider } from "@/lib/voice-context";
 
 /** Applies the server-side preferences once per sign-in so every device looks the same. */
 function PreferencesSync() {
@@ -56,6 +57,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <NotificationsProvider>
+      <VoiceProvider>
       <PreferencesSync />
       <a
         href="#main"
@@ -73,6 +75,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <CommandPalette open={palette} onClose={closePalette} />
+      </VoiceProvider>
     </NotificationsProvider>
   );
 }

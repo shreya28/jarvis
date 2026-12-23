@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Bell, LogOut, Menu, Moon, Search, Sun, X } from "lucide-react";
+import { Bell, LogOut, Menu, Mic, MicOff, Moon, Search, Sun, X } from "lucide-react";
 import { motion } from "motion/react";
 import { SidebarContent } from "@/components/shell/sidebar";
 import { NAV_ALL, isActive } from "@/components/shell/nav";
@@ -12,6 +12,42 @@ import { useAuth } from "@/lib/auth-context";
 import { useReducedMotion } from "@/lib/motion-prefs";
 import { useNotifications } from "@/lib/notifications-context";
 import { useTheme } from "@/lib/theme";
+import { useVoice } from "@/lib/voice-context";
+
+/** Shown whenever any part of JARVIS has the microphone open. One click stops all capture. */
+function MicIndicator() {
+  const { captures, muteAll, wake, resumeWake, prefs } = useVoice();
+  const on = captures.size > 0;
+  if (on) {
+    const what = captures.has("record") ? "recording" : "listening for the wake word";
+    return (
+      <button
+        type="button"
+        onClick={muteAll}
+        aria-label={`Microphone on, ${what}. Turn microphone off`}
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-danger/50 bg-danger/10 px-2.5 text-xs font-medium text-ink transition-colors hover:bg-danger/20"
+      >
+        <span aria-hidden className="size-2 animate-pulse rounded-full bg-danger" />
+        <Mic className="size-3.5" aria-hidden />
+        <span className="hidden sm:inline">Mic on</span>
+      </button>
+    );
+  }
+  if (prefs.wake_word_enabled && wake.state === "paused") {
+    return (
+      <button
+        type="button"
+        onClick={resumeWake}
+        aria-label="Microphone off. Resume wake word listening"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs text-muted transition-colors hover:text-ink"
+      >
+        <MicOff className="size-3.5" aria-hidden />
+        <span className="hidden sm:inline">Mic off</span>
+      </button>
+    );
+  }
+  return null;
+}
 
 function initials(name: string): string {
   return name
@@ -67,6 +103,7 @@ export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
           <Search className="size-4" aria-hidden />
         </Button>
 
+        <MicIndicator />
         <Link
           href="/notifications"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}

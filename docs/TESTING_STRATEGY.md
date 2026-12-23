@@ -22,6 +22,9 @@
 | Model providers | `httpx.MockTransport`, scripted fake client factory | streaming parse, error classes, fallback, tool loop: no network, no keys | Phase 3+ (live) |
 | Browser chat | scripted test-only model server (`apps/api/tests/e2e_fake_model_server.py`) | deterministic streamed replies, tool calls and slow replies for Stop; started by `scripts/e2e.ps1` and CI | Phase 3+ (live) |
 | Live local model | `pytest -m live` against Ollama | one real round trip through the engine; skipped when Ollama is not running | Phase 3+ (live) |
+| Voice (API) | scripted test-only engines (`JARVIS_VOICE_FAKE`, refused outside `JARVIS_ENV=test`), Starlette WebSocket client | transcribe/speak limits and errors, wake-word socket auth, origin and frame limits | Phase 4+ (live) |
+| Voice (browser) | Chromium fake microphone + scripted engines | push-to-talk, auto-send off, too-short tap, Esc cancel, wake word, mic indicator and mute | Phase 4+ (live) |
+| Live voice | `pytest -m live` against downloaded models | Piper → Whisper round trip and wake-word detection; skipped when models are missing | Phase 4+ (live) |
 | Mobile | Jest + React Native Testing Library | Phase 17 |
 | Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
 | Recovery & fault injection | pytest scenarios with container stop/kill | Phase 7+ |

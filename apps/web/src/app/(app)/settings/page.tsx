@@ -11,6 +11,7 @@ import { useMotionPrefs } from "@/lib/motion-prefs";
 import { useTheme } from "@/lib/theme";
 import { useAsync } from "@/lib/use-async";
 import { ModelsSection } from "@/components/settings/models-section";
+import { VoiceSection } from "@/components/settings/voice-section";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -137,8 +138,8 @@ export default function SettingsPage() {
     if (remote.status === "ready") setDraft(remote.data);
   }, [remote.status, remote.data]);
 
-  const save = async (changes: Partial<UserSettings>, key: string) => {
-    if (!draft) return;
+  const save = async (changes: Partial<UserSettings>, key: string): Promise<boolean> => {
+    if (!draft) return false;
     const previous = draft;
     setDraft({ ...draft, ...changes });
     setSaving(key);
@@ -148,9 +149,11 @@ export default function SettingsPage() {
       const next = await settings.patch(changes);
       setDraft(next);
       setSaved(true);
+      return true;
     } catch (e) {
       setDraft(previous);
       setError(e instanceof ApiError ? e : null);
+      return false;
     } finally {
       setSaving(null);
     }
@@ -243,6 +246,24 @@ export default function SettingsPage() {
                 </Button>
               </div>
             </form>
+          )}
+        </Section>
+
+        <Section
+          title="Voice"
+          description="Talk to JARVIS and hear replies. Speech is processed on your JARVIS server, never sent elsewhere."
+        >
+          {!draft ? (
+            <Skeleton className="h-28" />
+          ) : (
+            <VoiceSection
+              value={{
+                speak_replies: draft.speak_replies,
+                voice_auto_send: draft.voice_auto_send,
+                wake_word_enabled: draft.wake_word_enabled,
+              }}
+              onSave={(changes) => save(changes, "voice")}
+            />
           )}
         </Section>
 

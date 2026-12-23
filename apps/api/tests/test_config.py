@@ -74,3 +74,15 @@ def test_provider_settings_blank_values_and_prices(monkeypatch: pytest.MonkeyPat
     assert s.model_prices == {}
     monkeypatch.setenv("JARVIS_MODEL_PRICES", '{"gemini:m": [0.5, 1.5]}')
     assert Settings().model_prices == {"gemini:m": (0.5, 1.5)}  # type: ignore[call-arg]
+
+
+def test_fake_voice_engines_need_test_env() -> None:
+    with pytest.raises(ValidationError, match="automated tests only"):
+        make(JARVIS_VOICE_FAKE="true", JARVIS_ENV="development")
+    assert make(JARVIS_VOICE_FAKE="true", JARVIS_ENV="test").voice_fake is True
+
+
+def test_tts_voice_name_is_validated() -> None:
+    with pytest.raises(ValidationError):
+        make(JARVIS_TTS_VOICE="../../etc/passwd")
+    assert make(JARVIS_TTS_VOICE="en_US-lessac-medium").tts_voice == "en_US-lessac-medium"

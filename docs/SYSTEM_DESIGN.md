@@ -75,11 +75,11 @@ flowchart LR
 - Each provider is only registered when its key is present; Ollama is always the local fallback.
 - Token and cost tracking per message; costs come from a local, editable price table — never assumed.
 
-## 7. Voice **(planned, Phase 4)**
+## 7. Voice **(built, Phase 4 — see ADR 0005)**
 
-- Wake word: openWakeWord running locally in a worker; configurable model.
-- STT: faster-whisper (local). TTS: Piper (local).
-- Transport: WebSocket `/api/v1/voice/ws` carrying 16 kHz PCM frames and JSON control messages.
+- Wake word: openWakeWord (ONNX) in the API process, one small model per listening browser tab; configurable word and threshold.
+- STT: faster-whisper `base.en` (int8, CPU). TTS: Piper. Both load on first use and unload when idle.
+- Transport: push-to-talk uploads the finished recording (`POST /api/v1/voice/transcribe`); spoken replies are WAV (`POST /api/v1/voice/speak`); the wake word streams 16 kHz PCM over WebSocket `/api/v1/voice/wake` (token sent as the first message, never in the URL).
 - Privacy: audio is processed in memory and discarded; the UI shows a persistent indicator while the microphone is open; hard mute stops capture at the source.
 
 ## 8. Memory **(planned, Phase 5)** {#memory}

@@ -209,6 +209,9 @@ export type UserSettings = {
   desktop_notifications: boolean;
   default_model: string | null;
   fallback_models: string[];
+  speak_replies: "voice" | "always" | "never";
+  voice_auto_send: boolean;
+  wake_word_enabled: boolean;
 };
 
 export type SessionInfo = {

@@ -12,6 +12,8 @@ const csp = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
+  // Spoken replies play from in-memory blob: URLs.
+  "media-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -22,7 +24,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "no-referrer" },
-  // Microphone is enabled for this origin only; voice arrives in Phase 4.
+  // Microphone is enabled for this origin only (voice input, Phase 4).
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
   ...(isProd ? [{ key: "Content-Security-Policy", value: csp }] : []),
 ];

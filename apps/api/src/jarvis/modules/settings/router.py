@@ -38,6 +38,10 @@ class SettingsData(BaseModel):
     desktop_notifications: bool = False
     default_model: str | None = Field(default=None, max_length=160, pattern=MODEL_REF)
     fallback_models: list[str] = Field(default_factory=list, max_length=3)
+    # Voice (Phase 4). The microphone device is chosen per browser and kept there, not here.
+    speak_replies: Literal["voice", "always", "never"] = "voice"
+    voice_auto_send: bool = True
+    wake_word_enabled: bool = False
 
     @field_validator("fallback_models")
     @classmethod
@@ -60,6 +64,9 @@ class SettingsPatch(BaseModel):
     desktop_notifications: bool | None = None
     default_model: str | None = Field(default=None, max_length=160, pattern=MODEL_REF)
     fallback_models: list[str] | None = Field(default=None, max_length=3)
+    speak_replies: Literal["voice", "always", "never"] | None = None
+    voice_auto_send: bool | None = None
+    wake_word_enabled: bool | None = None
 
 
 async def load(session: SessionDep, user: CurrentUser) -> SettingsData:
