@@ -47,6 +47,8 @@
 
 Pip-audit: no known vulnerabilities (voice packages included).
 
+**GitHub CI:** run 51292996592 on `ba768af`. All 4 jobs passed (secret scan, API, web, end-to-end). The first push (`b87c9df`) failed the API job on the origin issue described below.
+
 The browser tests use Chromium's simulated microphone and scripted test-only voice engines. They prove the wiring (recording, upload, indicator, mute, wake socket through the Next.js proxy, spoken reply request), not recognition quality. Recognition quality is covered by the live test with the real models.
 
 ## Errors found and fixed
