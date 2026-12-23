@@ -1,0 +1,103 @@
+"""Test fixtures. Integration tests use the real `jarvis_test` Postgres database and Redis DB 15."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+
+import pytest
+
+os.environ["JARVIS_ENV"] = "test"
+os.environ.setdefault("JARVIS_LOG_JSON", "false")
+os.environ.setdefault("JARVIS_LOG_LEVEL", "WARNING")
+
+if sys.platform == "win32":  # psycopg async requires a selector loop on Windows
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+import httpx
+from alembic import command
+from alembic.config import Config
+from fastapi import FastAPI
+from pydantic import SecretStr
+from redis.asyncio import Redis
+from sqlalchemy import create_engine, text
+
+from jarvis.core.config import Settings, get_settings
+from jarvis.main import create_app
+
+API_ROOT = Path(__file__).resolve().parents[1]
+STRONG_PASSWORD = "correct-horse-battery-staple-42"
+
+
+def _test_settings(**overrides: object) -> Settings:
+    base = get_settings()
+    redis_url = base.redis_url.get_secret_value().rsplit("/", 1)[0] + "/15"
+    data = {"redis_url": SecretStr(redis_url), **overrides}
+    return base.model_copy(update=data)
+
+
+def alembic_config(url: str) -> Config:
+    cfg = Config(str(API_ROOT / "alembic.ini"))
+    cfg.attributes["database_url"] = url
+    cfg.attributes["configure_logger"] = False
+    return cfg
+
+
+@pytest.fixture(scope="session")
+def settings() -> Settings:
+    return _test_settings()
+
+
+@pytest.fixture(scope="session")
+def migrated_db(settings: Settings) -> Iterator[str]:
+    url = settings.effective_database_url
+    cfg = alembic_config(url)
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+    yield url
+
+
+def _truncate(url: str) -> None:
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE audit_events, sessions, users RESTART IDENTITY CASCADE"))
+    engine.dispose()
+
+
+@pytest.fixture
+async def app(settings: Settings, migrated_db: str) -> AsyncIterator[FastAPI]:
+    _truncate(migrated_db)
+    application = create_app(settings)
+    async with application.router.lifespan_context(application):
+        redis: Redis = application.state.redis
+        await redis.flushdb()
+        yield application
+
+
+@pytest.fixture
+def app_factory(migrated_db: str):  # type: ignore[no-untyped-def]
+    """Build an app with custom settings (e.g. registration open)."""
+
+    def factory(**overrides: object) -> FastAPI:
+        return create_app(_test_settings(**overrides))
+
+    return factory
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 50000))
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
+        yield c
+
+
+async def register_owner(client: httpx.AsyncClient, email: str = "owner@example.com") -> dict:  # type: ignore[type-arg]
+    resp = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "display_name": "Test Owner", "password": STRONG_PASSWORD},
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()  # type: ignore[no-any-return]

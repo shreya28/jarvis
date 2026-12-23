@@ -1,0 +1,39 @@
+# JARVIS — Testing Strategy
+
+## Rules
+
+1. Never report a test result that was not actually run. Progress files quote real counts.
+2. A milestone is complete only when its tests **and** the regression suite pass.
+3. Failed tests are recorded, diagnosed, fixed and retested — never deleted or skipped to get green.
+4. External services are tested against mocks in CI; live tests are opt-in (`JARVIS_LIVE_*=1`) and clearly labelled.
+5. Test data is synthetic. No real personal data in fixtures.
+
+## Layers
+
+| Layer | Tooling | Scope | Runs |
+|---|---|---|---|
+| Backend unit | pytest | pure functions: security, config, schemas, routing logic | every commit |
+| Backend integration | pytest + httpx `AsyncClient` against the ASGI app, real Postgres (`jarvis_test`) and Redis | API endpoints, auth flows, persistence | every commit (CI uses service containers) |
+| Migrations | pytest + Alembic | `upgrade head → downgrade base → upgrade head`; model/migration drift check | every commit |
+| Lint / types | ruff (incl. security rules), mypy (strict on `core/`) | backend | every commit |
+| Frontend unit | Vitest + React Testing Library | components, API client | every commit |
+| Frontend build | `next build`, `tsc --noEmit`, ESLint | whole web app | every commit |
+| End-to-end | Playwright | critical journeys (sign-in, chat, memory search...) | Phase 2+ |
+| Mobile | Jest + React Native Testing Library | Phase 17 |
+| Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
+| Recovery & fault injection | pytest scenarios with container stop/kill | Phase 7+ |
+| Memory benchmark | synthetic corpus, recall@k, temporal and contradiction cases | Phase 5+ |
+| Performance | k6 or locust smoke on chat and retrieval | Phase 7+ |
+
+## Running locally
+
+```powershell
+# start Postgres + Redis
+docker compose -f infra/docker/compose.yaml --env-file .env up -d
+# backend
+cd apps/api; .\.venv\Scripts\python -m pytest
+# frontend
+cd apps/web; npm test; npm run build
+```
+
+Or run everything with `scripts/test-all.ps1`.

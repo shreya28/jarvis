@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from jarvis.core.config import Environment, Settings
+
+BASE = {
+    "JARVIS_SECRET_KEY": "k" * 40,
+    "JARVIS_DATABASE_URL": "postgresql+psycopg://u:p@127.0.0.1:5462/jarvis",
+    "JARVIS_TEST_DATABASE_URL": "postgresql+psycopg://u:p@127.0.0.1:5462/jarvis_test",
+    "JARVIS_REDIS_URL": "redis://:p@127.0.0.1:6389/0",
+}
+
+
+def make(**env: str) -> Settings:
+    return Settings(_env_file=None, **{**BASE, **env})  # type: ignore[arg-type]
+
+
+def test_short_secret_rejected() -> None:
+    with pytest.raises(ValidationError, match="at least 32"):
+        make(JARVIS_SECRET_KEY="short")
+
+
+def test_cors_origins_split() -> None:
+    s = make(JARVIS_CORS_ORIGINS="http://a.test, http://b.test")
+    assert s.cors_origins == ["http://a.test", "http://b.test"]
+
+
+def test_production_rejects_wildcard_cors() -> None:
+    with pytest.raises(ValidationError, match="Wildcard"):
+        make(JARVIS_ENV="production", JARVIS_CORS_ORIGINS="*")
+
+
+def test_production_rejects_docs() -> None:
+    with pytest.raises(ValidationError, match="docs"):
+        make(JARVIS_ENV="production", JARVIS_ENABLE_DOCS="true")
+
+
+def test_production_disables_docs_by_default() -> None:
+    s = make(JARVIS_ENV="production")
+    assert s.env is Environment.PRODUCTION and s.docs_enabled is False and s.is_production
+
+
+def test_test_env_uses_test_database() -> None:
+    s = make(JARVIS_ENV="test")
+    assert s.effective_database_url.endswith("/jarvis_test")
+
+
+def test_secrets_not_in_repr() -> None:
+    s = make()
+    assert "k" * 40 not in repr(s)

@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [0.1.0] — 2026-12-23
+
+### Added — Phase 0 (foundation planning)
+- Repository structure, architecture, system design, roadmap, security policy, testing strategy, contributing guide, ADRs, progress tracking.
+
+### Added — Phase 1 (core platform)
+- FastAPI modular monolith with app factory, `/api/v1` versioning, pydantic-settings configuration with production guard.
+- Structured JSON logging (structlog) with request IDs and secret redaction; security headers.
+- RFC 9457 problem+json error model.
+- PostgreSQL 17 + pgvector, async SQLAlchemy 2, Alembic migrations (users, sessions, audit_events).
+- Redis client and fail-closed login rate limiter.
+- Auth: owner bootstrap, register/login/refresh/logout/logout-all/me, Argon2id, rotating refresh tokens with reuse detection, audit events.
+- `/health/live`, `/health/ready` (Postgres + Redis), `/api/v1/system/info`.
+- Next.js 16 web app: setup, sign-in, dashboard with live readiness, dark/light themes, accessible forms.
+- Docker Compose (Postgres, Redis, optional API + web images), PowerShell setup/dev/test scripts, GitHub Actions CI.

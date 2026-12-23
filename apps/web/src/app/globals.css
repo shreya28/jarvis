@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Class-based theming: <html class="dark"> (default) or <html class="light">. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------
+   JARVIS design tokens (Phase 1 baseline; Phase 2 extends the system)
+   Dark (default): deep navy + charcoal surfaces, refined cyan / electric-blue accents.
+   Light: cool porcelain surfaces, same accent hues deepened for contrast.
+   ------------------------------------------------------------------ */
+:root,
+.dark {
+  --bg: #070b14;
+  --bg-elevated: #0b1120;
+  --surface: #0f1729;
+  --surface-2: #131d33;
+  --surface-hover: #18243e;
+  --border: #1e2a44;
+  --border-strong: #2a3a5c;
+  --ink: #e6edf7;
+  --ink-2: #b6c2d6;
+  --muted: #8593ab;
+  --accent: #38d6f5;          /* cyan */
+  --accent-2: #4f8cff;        /* electric blue */
+  --accent-ink: #04121a;
+  --accent-soft: rgba(56, 214, 245, 0.12);
+  --glow: rgba(56, 214, 245, 0.35);
+  --success: #3ddc97;
+  --warning: #f5b544;
+  --danger: #ff6b7a;
+  --focus: #7fe6ff;
+  color-scheme: dark;
+}
+
+.light {
+  --bg: #f4f7fb;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f0f4fa;
+  --surface-hover: #e8eef7;
+  --border: #d9e1ed;
+  --border-strong: #c2cfe1;
+  --ink: #0b1526;
+  --ink-2: #2b3a52;
+  --muted: #56647c;
+  --accent: #0a8fb0;
+  --accent-2: #2f63d9;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(10, 143, 176, 0.1);
+  --glow: rgba(10, 143, 176, 0.25);
+  --success: #12875a;
+  --warning: #a86a00;
+  --danger: #c4283a;
+  --focus: #0a6f89;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* One subtle, fixed atmosphere layer — no busy gradients. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(900px 500px at 85% -10%, var(--accent-soft), transparent 70%),
+    radial-gradient(700px 400px at -10% 110%, rgba(79, 140, 255, 0.07), transparent 70%);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
