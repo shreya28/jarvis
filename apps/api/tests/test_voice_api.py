@@ -175,7 +175,8 @@ def ws_client(migrated_db: str) -> Iterator[TestClient]:
     from tests.conftest import _truncate
 
     _truncate(migrated_db)
-    application = create_app(_test_settings(allow_registration=True))
+    # Explicit origins, so these tests never depend on the developer's .env.
+    application = create_app(_test_settings(allow_registration=True, cors_origins=["http://127.0.0.1:3040"]))
     with TestClient(application, base_url="http://testserver", client=("127.0.0.1", 50000)) as tc:
         application.state.voice = VoiceService(FakeSTT(), FakeTTS(), FakeWake())
         tc.portal.call(application.state.redis.flushdb)  # type: ignore[union-attr]
@@ -218,6 +219,17 @@ def test_wake_socket_refuses_foreign_origin(ws_client: TestClient) -> None:
         ws_client, {"type": "auth", "token": token}, headers={"Origin": "https://evil.example"}
     )
     assert code == 4403
+
+
+def test_wake_socket_accepts_same_origin_through_the_web_proxy(ws_client: TestClient) -> None:
+    ws_client.app.state.settings = _test_settings(cors_origins=[])  # type: ignore[attr-defined]
+    token = _token(ws_client)
+    proxied = {"Origin": "http://jarvis.local:3040", "X-Forwarded-Host": "jarvis.local:3040"}
+    with ws_client.websocket_connect("/api/v1/voice/wake", headers=proxied) as ws:
+        ws.send_json({"type": "auth", "token": token})
+        assert ws.receive_json()["type"] == "ready"
+    spoofed = {"Origin": "https://evil.example", "X-Forwarded-Host": "jarvis.local:3040"}
+    assert _close_code(ws_client, {"type": "auth", "token": token}, headers=spoofed) == 4403
 
 
 def test_wake_socket_rejects_revoked_session(ws_client: TestClient) -> None:
@@ -265,7 +277,7 @@ def test_lazy_engine_unloads_after_idle() -> None:
     assert lazy.get(lambda: calls.append(1) or "model") == "model"
     assert lazy.get(lambda: calls.append(1) or "model") == "model"
     assert calls == [1]
-    time.sleep(0.01)
+    time.sleep(0.05)  # longer than the ~15 ms monotonic clock tick on Windows
     assert lazy.unload_if_idle() is True
     assert lazy.loaded is False
     lazy.get(lambda: calls.append(1) or "model")

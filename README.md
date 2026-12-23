@@ -11,7 +11,7 @@ JARVIS is a personal AI operating system: a local-first core that will understan
 - **Conversation**: streaming chat with Markdown replies, model choice per conversation, automatic fallback, read-only tools (time, activity, notifications), token and cost tracking, stop/retry, search, rename and confirmed delete.
 - **Voice**: push-to-talk (hold or click the mic), local speech-to-text (faster-whisper), spoken replies (Piper) you can interrupt, optional wake word (openWakeWord), microphone choice, and a red “Mic on” indicator with one-click mute whenever the microphone is open.
 - **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
-- **Tests**: 109 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, and live checks of the local model and voice engines), 39 frontend unit tests, 57 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
+- **Tests**: 110 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, and live checks of the local model and voice engines), 39 frontend unit tests, 57 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
 
 Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 

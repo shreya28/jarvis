@@ -38,7 +38,7 @@ _Last updated: 2026-12-23_
 
 | Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| API (pytest, incl. live local model and voice) | 109 | 109 | 0 | 0 |
+| API (pytest, incl. live local model and voice) | 110 | 110 | 0 | 0 |
 | Web (vitest) | 39 | 39 | 0 | 0 |
 | E2E (Playwright + axe, desktop + mobile) | 59 | 57 | 0 | 2 (by design) |
 | Web build | 1 | 1 | 0 | 0 |

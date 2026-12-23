@@ -136,13 +136,22 @@ async def speak(request: Request, body: SpeakIn, user: CurrentUser) -> Response:
 
 
 def _origin_allowed(ws: WebSocket, settings: Settings) -> bool:
+    """Block cross-site WebSocket hijacking: a browser page from another site cannot connect.
+
+    Same-origin is judged against the Host header, or X-Forwarded-Host when the web app's proxy
+    forwarded the request (browsers cannot set that header, so it cannot be used to spoof an origin).
+    """
     origin = ws.headers.get("origin")
     if origin is None:
         return True  # non-browser clients; they still need a valid token
     if origin in settings.cors_origins:
         return True
-    host = ws.headers.get("host", "")
-    return urlsplit(origin).netloc == host
+    netloc = urlsplit(origin).netloc
+    hosts = {
+        ws.headers.get("host", ""),
+        *(h.strip() for h in ws.headers.get("x-forwarded-host", "").split(",")),
+    }
+    return netloc in hosts - {""}
 
 
 @router.websocket("/wake")

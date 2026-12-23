@@ -40,7 +40,7 @@
 
 | Suite | Total | Passed | Failed | Notes |
 |---|---|---|---|---|
-| API pytest | 109 | 109 | 0 | +23: status honesty, 503/413/415/422/429, speak validation, preferences, wake socket (bad token, timeout, foreign origin, revoked session, missing model, detection, oversized frame), fake-engine guard, voice-name validation, idle unload, live voice round trip |
+| API pytest | 110 | 110 | 0 | +24: status honesty, 503/413/415/422/429, speak validation, preferences, wake socket (bad token, timeout, foreign origin, revoked session, missing model, detection, oversized frame, same origin through the web proxy), fake-engine guard, voice-name validation, idle unload, live voice round trip |
 | `next build` | 1 | 1 | 0 | 12 routes |
 | Web vitest | 39 | 39 | 0 | +7: speakable text, recording format choice, worklet resampler (48 k and 44.1 k → 16 k, clipping) |
 | Playwright E2E (desktop + Pixel 7) | 59 | 57 | 0 | 2 skipped by design (1 earlier; wake word on phones). +10 voice tests |
@@ -54,6 +54,8 @@ The browser tests use Chromium's simulated microphone and scripted test-only voi
 1. The wake-word download timed out half way; the downloader then skipped files because it checks for the `.tflite` copies, which the first version deleted. The `.tflite` files are now kept, so re-running `download` resumes correctly.
 2. A very quick tap on the mic produced an empty recording and a blunt server error. Taps under 0.5 s now show a helpful message and nothing is uploaded.
 3. Test settings now point voice at an empty folder, so the suite never loads real models by accident.
+4. **Caught by CI:** the wake-word origin check passed locally only because the local `.env` lists the web address as an allowed origin. Behind the Next.js proxy the API sees its own address as Host, so a setup without that line would refuse the wake word. The check now also accepts `X-Forwarded-Host` (browsers cannot set it, so cross-site pages are still refused), and the tests no longer depend on `.env`.
+5. A unit test slept 10 ms on a clock that ticks every ~15 ms on Windows; it now waits 50 ms.
 
 ## Known issues
 
