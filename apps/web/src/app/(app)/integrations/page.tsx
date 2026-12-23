@@ -1,15 +1,23 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { CircleDashed, Lock, PlugZap } from "lucide-react";
+import { providerState } from "@/components/settings/models-section";
 import { Badge, PageHeader } from "@/components/ui";
 import { INTEGRATIONS } from "@/lib/capabilities";
+import { llm, type ProviderStatus } from "@/lib/chat";
 
 export default function IntegrationsPage() {
+  const [providers, setProviders] = useState<ProviderStatus[] | null>(null);
+  useEffect(() => {
+    llm.providers().then(setProviders).catch(() => setProviders([]));
+  }, []);
+  const statusFor = (id: string) => providers?.find((p) => p.id === id);
   return (
     <>
       <PageHeader
         title="Integrations"
-        description="Services JARVIS can connect to, and what each one needs from you. Nothing here is connected yet; each integration is switched on in its phase, only with your consent."
+        description="Services JARVIS can connect to, and what each one needs from you. Model providers show their live status; other integrations are switched on in their phase, only with your consent."
       />
       <ul className="grid gap-4 md:grid-cols-2">
         {INTEGRATIONS.map((i) => (
@@ -24,7 +32,14 @@ export default function IntegrationsPage() {
                 </span>
                 <h2 className="font-medium text-ink">{i.name}</h2>
               </div>
-              {i.status === "blocked" ? (
+              {i.status === "provider" ? (
+                (() => {
+                  const p = statusFor(i.id);
+                  if (!p) return <Badge>Checking…</Badge>;
+                  const s = providerState(p);
+                  return <Badge tone={s.tone === "ok" ? "success" : s.tone === "bad" ? "danger" : "neutral"}>{s.label}</Badge>;
+                })()
+              ) : i.status === "blocked" ? (
                 <Badge tone="warning">
                   <CircleDashed className="size-3" aria-hidden /> Blocked
                 </Badge>

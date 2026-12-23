@@ -32,6 +32,7 @@ test("no horizontal overflow on any page", async ({ signedIn: page }) => {
 
 test("layout holds at 375, 768, 1280 and 1920 px wide", async ({ signedIn: page, isMobile }) => {
   test.skip(isMobile, "viewport sweep runs once, on the desktop project");
+  test.slow(); // 32 page loads
   for (const width of [375, 768, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     for (const p of PAGES) {

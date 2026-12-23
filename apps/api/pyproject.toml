@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-api"
-version = "0.2.0"
+version = "0.3.0"
 description = "JARVIS core API: modular monolith for the personal AI operating system."
 requires-python = ">=3.11"
 dependencies = [
@@ -63,6 +63,7 @@ disallow_untyped_decorators = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = ["live: talks to a real local service (Ollama); skipped when it is not running"]
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 addopts = "-q"

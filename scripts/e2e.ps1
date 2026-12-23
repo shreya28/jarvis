@@ -7,7 +7,8 @@
 #   1. Refuses to run if something is already listening on port 8040 (stop your dev API first).
 #   2. Resets the jarvis_test database (never your real one).
 #   3. Builds the web app if needed and starts it on 3040 (unless already running).
-#   4. Starts the API with JARVIS_ENV=test on 8040, runs Playwright, then stops what it started.
+#   4. Starts a scripted stand-in model server on 11500 (tests never use your real models or keys).
+#   5. Starts the API with JARVIS_ENV=test on 8040, runs Playwright, then stops what it started.
 # The owner password used by the tests is random per run and never written to disk.
 
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$PlaywrightArgs = @())
@@ -28,11 +29,22 @@ if (Test-Port 8040) {
 }
 
 $env:JARVIS_ENV = "test"
+# Point the test API at the scripted model server and hide any cloud keys from .env.
+$env:OLLAMA_BASE_URL = "http://127.0.0.1:11500"
+$env:GEMINI_API_KEY = ""
+$env:OPENROUTER_API_KEY = ""
+$env:XAI_API_KEY = ""
+$env:JARVIS_DEFAULT_MODEL = ""
+# Native tools (Alembic, Node) write info and warnings to stderr. From here on, failures are
+# detected by exit code, so PowerShell must not treat stderr lines as terminating errors.
+$ErrorActionPreference = "Continue"
 & $py -m jarvis.devtools reset-test-db
 if ($LASTEXITCODE -ne 0) { throw "Could not reset the test database." }
 
 $started = @()
 try {
+    $fakeProc = Start-Process -FilePath $py -ArgumentList "tests\e2e_fake_model_server.py", "11500" -WorkingDirectory $api -PassThru -WindowStyle Hidden
+    $started += $fakeProc
     $apiProc = Start-Process -FilePath $py -ArgumentList "-m", "jarvis" -WorkingDirectory $api -PassThru -WindowStyle Hidden
     $started += $apiProc
 
@@ -45,7 +57,7 @@ try {
     }
 
     $deadline = (Get-Date).AddSeconds(60)
-    while (-not ((Test-Port 8040) -and (Test-Port 3040))) {
+    while (-not ((Test-Port 8040) -and (Test-Port 3040) -and (Test-Port 11500))) {
         if ((Get-Date) -gt $deadline) { throw "API or web app did not start within 60 seconds." }
         Start-Sleep -Milliseconds 500
     }
@@ -60,8 +72,12 @@ try {
     Pop-Location
 }
 finally {
-    foreach ($p in $started) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+    # Stop each started process together with its children (npx.cmd launches node as a child;
+    # stopping only the launcher would leave the web server running on 3040 with a stale build).
+    foreach ($p in $started) { if ($p -and -not $p.HasExited) { taskkill /PID $p.Id /T /F 2>$null | Out-Null } }
     Remove-Item Env:E2E_PASSWORD -ErrorAction SilentlyContinue
-    Remove-Item Env:JARVIS_ENV -ErrorAction SilentlyContinue
+    foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL") {
+        Remove-Item "Env:$v" -ErrorAction SilentlyContinue
+    }
 }
 exit $code

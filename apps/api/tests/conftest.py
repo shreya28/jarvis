@@ -27,6 +27,7 @@ from redis.asyncio import Redis
 from sqlalchemy import create_engine, text
 
 from jarvis.core.config import Settings, get_settings
+from jarvis.db.models import metadata
 from jarvis.main import create_app
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +38,16 @@ STRONG_PASSWORD = "pw-" + secrets.token_urlsafe(18)
 def _test_settings(**overrides: object) -> Settings:
     base = get_settings()
     redis_url = base.redis_url.get_secret_value().rsplit("/", 1)[0] + "/15"
-    data = {"redis_url": SecretStr(redis_url), **overrides}
+    data = {
+        "redis_url": SecretStr(redis_url),
+        # Tests never call real model providers: no cloud keys, and Ollama points at a closed port.
+        "gemini_api_key": None,
+        "openrouter_api_key": None,
+        "xai_api_key": None,
+        "default_model": None,
+        "ollama_base_url": "http://127.0.0.1:9",
+        **overrides,
+    }
     return base.model_copy(update=data)
 
 
@@ -65,12 +75,8 @@ def migrated_db(settings: Settings) -> Iterator[str]:
 def _truncate(url: str) -> None:
     engine = create_engine(url)
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                "TRUNCATE audit_events, notifications, user_settings, sessions, users"
-                " RESTART IDENTITY CASCADE"
-            )
-        )
+        tables = ", ".join(t.name for t in metadata.sorted_tables)
+        conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     engine.dispose()
 
 

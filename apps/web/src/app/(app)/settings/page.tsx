@@ -10,6 +10,7 @@ import { absoluteTime, describeUserAgent, relativeTime } from "@/lib/format";
 import { useMotionPrefs } from "@/lib/motion-prefs";
 import { useTheme } from "@/lib/theme";
 import { useAsync } from "@/lib/use-async";
+import { ModelsSection } from "@/components/settings/models-section";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -242,6 +243,21 @@ export default function SettingsPage() {
                 </Button>
               </div>
             </form>
+          )}
+        </Section>
+
+        <Section
+          title="Models"
+          description="Which language model answers, and what to try when it is unavailable. Cloud models need your own API key in the .env file."
+        >
+          {!draft ? (
+            <Skeleton className="h-28" />
+          ) : (
+            <ModelsSection
+              value={{ default_model: draft.default_model, fallback_models: draft.fallback_models }}
+              saving={saving === "models"}
+              onSave={(changes) => void save(changes, "models")}
+            />
           )}
         </Section>
 

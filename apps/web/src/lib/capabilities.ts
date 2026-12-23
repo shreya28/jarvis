@@ -9,7 +9,7 @@ export type Capability = { name: string; phase: number; status: CapabilityStatus
 export const CAPABILITIES: Capability[] = [
   { name: "Secure sign-in & sessions", phase: 1, status: "live" },
   { name: "Command centre & notifications", phase: 2, status: "live" },
-  { name: "Conversation", phase: 3, status: "planned" },
+  { name: "Conversation (local + cloud models)", phase: 3, status: "live" },
   { name: "Voice", phase: 4, status: "planned" },
   { name: "Long-term memory", phase: 5, status: "planned" },
   { name: "Agents", phase: 6, status: "planned" },
@@ -24,16 +24,17 @@ export type Integration = {
   name: string;
   description: string;
   phase: number;
-  status: "planned" | "blocked";
+  /** "provider" = built; live status comes from the API. */
+  status: "provider" | "planned" | "blocked";
   requires: string;
 };
 
 /** Every integration and what it needs. Blocked = no authorised public API available to individuals. */
 export const INTEGRATIONS: Integration[] = [
-  { id: "ollama", name: "Ollama (local models)", description: "Private, on-device language models.", phase: 3, status: "planned", requires: "Ollama running on this machine" },
-  { id: "gemini", name: "Google Gemini", description: "Cloud language model.", phase: 3, status: "planned", requires: "Your Gemini API key" },
-  { id: "openrouter", name: "OpenRouter", description: "Access to many hosted models.", phase: 3, status: "planned", requires: "Your OpenRouter API key" },
-  { id: "xai", name: "xAI Grok", description: "Cloud language model.", phase: 3, status: "planned", requires: "Your xAI API key" },
+  { id: "ollama", name: "Ollama (local models)", description: "Private, on-device language models.", phase: 3, status: "provider", requires: "Ollama running on this machine" },
+  { id: "gemini", name: "Google Gemini", description: "Cloud language model.", phase: 3, status: "provider", requires: "Your Gemini API key" },
+  { id: "openrouter", name: "OpenRouter", description: "Access to many hosted models.", phase: 3, status: "provider", requires: "Your OpenRouter API key" },
+  { id: "xai", name: "xAI Grok", description: "Cloud language model.", phase: 3, status: "provider", requires: "Your xAI API key" },
   { id: "gmail", name: "Gmail", description: "Read, triage and draft email. Sending always needs your approval.", phase: 11, status: "planned", requires: "Google OAuth consent" },
   { id: "calendar", name: "Google Calendar", description: "Schedule awareness and event drafts.", phase: 16, status: "planned", requires: "Google OAuth consent" },
   { id: "github", name: "GitHub", description: "Repositories, issues and pull requests.", phase: 12, status: "planned", requires: "A GitHub App or fine-grained token" },

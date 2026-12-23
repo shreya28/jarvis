@@ -19,6 +19,9 @@
 | Frontend unit | Vitest + React Testing Library | components, API client | every commit |
 | Frontend build | `next build`, `tsc --noEmit`, ESLint | whole web app | every commit |
 | End-to-end | Playwright + axe-core | critical journeys on desktop and mobile, both themes, four widths; `scripts/e2e.ps1` against `jarvis_test` | Phase 2+ (live) |
+| Model providers | `httpx.MockTransport`, scripted fake client factory | streaming parse, error classes, fallback, tool loop: no network, no keys | Phase 3+ (live) |
+| Browser chat | scripted test-only model server (`apps/api/tests/e2e_fake_model_server.py`) | deterministic streamed replies, tool calls and slow replies for Stop; started by `scripts/e2e.ps1` and CI | Phase 3+ (live) |
+| Live local model | `pytest -m live` against Ollama | one real round trip through the engine; skipped when Ollama is not running | Phase 3+ (live) |
 | Mobile | Jest + React Native Testing Library | Phase 17 |
 | Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
 | Recovery & fault injection | pytest scenarios with container stop/kill | Phase 7+ |

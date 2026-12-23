@@ -1,0 +1,110 @@
+"""TEST-ONLY stand-in for an Ollama server, used by the browser (E2E) tests and CI.
+
+It is NOT a language model: it returns scripted replies so tests are deterministic and need no GPU,
+no model download and no API key. JARVIS talks to it exactly as it talks to a real Ollama.
+
+    python tests/e2e_fake_model_server.py 11500
+
+Replies:
+  * "slow ..."           → streams 40 words, 150 ms apart (lets tests press Stop mid-reply)
+  * "what time is it"    → asks to call the get_current_time tool first, then answers
+  * anything else        → "Echo: <your message>" in a few chunks
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+MODEL = "e2e-scripted-model"
+
+
+def chunk(delta: dict[str, Any], finish: str | None = None) -> dict[str, Any]:
+    return {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_: Any) -> None:  # keep test output quiet
+        pass
+
+    def _json(self, body: dict[str, Any], status: int = 200) -> None:
+        raw = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self) -> None:
+        if self.path == "/api/tags":
+            self._json({"models": [{"name": MODEL, "capabilities": ["completion", "tools"]}]})
+        elif self.path == "/v1/models":
+            self._json({"data": [{"id": MODEL}]})
+        else:
+            self._json({"error": "not found"}, 404)
+
+    def do_POST(self) -> None:
+        if self.path != "/v1/chat/completions":
+            self._json({"error": "not found"}, 404)
+            return
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
+        messages = body.get("messages", [])
+        last = messages[-1] if messages else {}
+        user_text = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.end_headers()
+
+        def send(obj: dict[str, Any], delay: float = 0.0) -> None:
+            if delay:
+                time.sleep(delay)
+            self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
+            self.wfile.flush()
+
+        try:
+            lowered = user_text.lower()
+            if "what time is it" in lowered and last.get("role") != "tool":
+                send(
+                    chunk(
+                        {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "call_e2e",
+                                    "function": {"name": "get_current_time", "arguments": "{}"},
+                                }
+                            ]
+                        }
+                    )
+                )
+                send(chunk({}, "tool_calls"))
+            elif "what time is it" in lowered:
+                send(chunk({"content": "The tool says it is **now**."}))
+                send(chunk({}, "stop"))
+            elif lowered.startswith("slow"):
+                for i in range(40):
+                    send(chunk({"content": f"word{i} "}), delay=0.15)
+                send(chunk({}, "stop"))
+            else:
+                reply = f"Echo: {user_text}"
+                for i in range(0, len(reply), 5):
+                    send(chunk({"content": reply[i : i + 5]}), delay=0.02)
+                send(chunk({}, "stop"))
+            send({"choices": [], "usage": {"prompt_tokens": 12, "completion_tokens": 7}})
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the client stopped the reply
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 11500
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from enum import StrEnum
 from functools import lru_cache
@@ -25,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 class Environment(StrEnum):
@@ -56,6 +57,34 @@ class Settings(BaseSettings):
     database_url: SecretStr = Field(alias="JARVIS_DATABASE_URL")
     test_database_url: SecretStr | None = Field(default=None, alias="JARVIS_TEST_DATABASE_URL")
     redis_url: SecretStr = Field(alias="JARVIS_REDIS_URL")
+
+    # ---- AI providers (Phase 3). Keys come only from the local environment / .env. ----
+    ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
+    gemini_api_key: SecretStr | None = Field(default=None, alias="GEMINI_API_KEY")
+    openrouter_api_key: SecretStr | None = Field(default=None, alias="OPENROUTER_API_KEY")
+    xai_api_key: SecretStr | None = Field(default=None, alias="XAI_API_KEY")
+    # "provider:model", e.g. "ollama:granite4.1:3b". Empty = first local chat model found.
+    default_model: str | None = Field(default=None, alias="JARVIS_DEFAULT_MODEL")
+    # Optional JSON: {"provider:model": [usd_per_million_input, usd_per_million_output]}.
+    # Costs are only shown for models priced here (or reported by the provider). Never guessed.
+    model_prices: Annotated[dict[str, tuple[float, float]], NoDecode] = Field(
+        default_factory=dict, alias="JARVIS_MODEL_PRICES"
+    )
+    llm_timeout_seconds: float = Field(default=120, ge=5, le=600, alias="JARVIS_LLM_TIMEOUT_SECONDS")
+
+    @field_validator("gemini_api_key", "openrouter_api_key", "xai_api_key", "default_model", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("model_prices", mode="before")
+    @classmethod
+    def _parse_prices(cls, value: object) -> object:
+        if isinstance(value, str):
+            return json.loads(value) if value.strip() else {}
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod

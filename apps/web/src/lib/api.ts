@@ -61,7 +61,7 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
-async function toProblem(res: Response): Promise<Problem> {
+export async function toProblem(res: Response): Promise<Problem> {
   try {
     const body = (await res.json()) as Partial<Problem>;
     return {
@@ -86,13 +86,14 @@ async function toProblem(res: Response): Promise<Problem> {
   }
 }
 
-async function raw(path: string, init: RequestInit = {}): Promise<Response> {
+export async function raw(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (accessToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${accessToken}`);
   try {
     return await fetch(path, { ...init, headers, credentials: "same-origin" });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
     throw new ApiError({
       type: "network-error",
       title: "Network error",
@@ -206,6 +207,8 @@ export type UserSettings = {
   timezone: string;
   quiet_hours: QuietHours;
   desktop_notifications: boolean;
+  default_model: string | null;
+  fallback_models: string[];
 };
 
 export type SessionInfo = {

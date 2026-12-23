@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy.dialects.postgresql import insert
 
 from jarvis.core.deps import CurrentUser, SessionDep
@@ -13,6 +15,8 @@ from jarvis.modules.audit import service as audit
 from jarvis.modules.settings.models import UserSettings
 
 router = APIRouter(prefix="/settings", tags=["settings"])
+
+MODEL_REF = r"^(ollama|gemini|openrouter|xai):[^\s]{1,150}$"
 
 
 class QuietHours(BaseModel):
@@ -32,6 +36,16 @@ class SettingsData(BaseModel):
     timezone: str = Field(default="Asia/Kolkata", max_length=64)
     quiet_hours: QuietHours = Field(default_factory=QuietHours)
     desktop_notifications: bool = False
+    default_model: str | None = Field(default=None, max_length=160, pattern=MODEL_REF)
+    fallback_models: list[str] = Field(default_factory=list, max_length=3)
+
+    @field_validator("fallback_models")
+    @classmethod
+    def _check_refs(cls, v: list[str]) -> list[str]:
+        for ref in v:
+            if not re.fullmatch(MODEL_REF, ref) or len(ref) > 160:
+                raise ValueError(f"'{ref}' is not a model reference like 'ollama:model-name'")
+        return v
 
 
 class SettingsPatch(BaseModel):
@@ -44,6 +58,8 @@ class SettingsPatch(BaseModel):
     timezone: str | None = Field(default=None, max_length=64)
     quiet_hours: QuietHours | None = None
     desktop_notifications: bool | None = None
+    default_model: str | None = Field(default=None, max_length=160, pattern=MODEL_REF)
+    fallback_models: list[str] | None = Field(default=None, max_length=3)
 
 
 async def load(session: SessionDep, user: CurrentUser) -> SettingsData:
@@ -59,8 +75,11 @@ async def get_settings(user: CurrentUser, session: SessionDep) -> SettingsData:
 @router.patch("", response_model=SettingsData)
 async def patch_settings(body: SettingsPatch, user: CurrentUser, session: SessionDep) -> SettingsData:
     current = await load(session, user)
-    changes = body.model_dump(exclude_none=True)
-    merged = SettingsData.model_validate({**current.model_dump(), **changes})
+    changes = body.model_dump(exclude_unset=True)
+    try:
+        merged = SettingsData.model_validate({**current.model_dump(), **changes})
+    except ValidationError as exc:  # cross-field / list-item rules → 422 like any other bad input
+        raise RequestValidationError(exc.errors(include_url=False, include_context=False)) from None
     data = merged.model_dump()
     stmt = insert(UserSettings).values(user_id=user.id, data=data)
     stmt = stmt.on_conflict_do_update(index_elements=[UserSettings.user_id], set_={"data": data})

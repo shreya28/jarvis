@@ -22,6 +22,9 @@ def main() -> None:
         proxy_headers=False,
         server_header=False,
         log_config=None,  # our structlog configuration owns logging
+        # The web app proxies to this API and reuses idle connections. Keep them open longer than
+        # the proxy does; otherwise a request can land on a socket uvicorn just closed (seen as a 500).
+        timeout_keep_alive=75,
     )
     server = uvicorn.Server(config)
     loop_factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None

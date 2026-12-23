@@ -2,6 +2,20 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.3.0] — 2026-12-23
+
+### Added — Phase 3 (conversational engine)
+- Model providers through one OpenAI-compatible streaming client: Ollama (local, working), Google Gemini, OpenRouter and xAI Grok (built; activate by adding your own key to `.env`). See ADR 0004.
+- Engine with model fallback (unavailable models only, before any text streams), read-only tool calling (time, recent activity, unread notifications; max 4 rounds), token counts and honest cost (reported or owner-priced only).
+- Conversations API with streamed replies (Server-Sent Events), search, rename, delete, per-conversation model, rate limit, and saving partial replies when stopped; `GET /llm/providers`, `GET /llm/usage`; migration `b8c6797cfe42`.
+- Settings: default model and up to three fallbacks.
+- Web: conversation workspace (streaming Markdown, visualiser states, tool and fallback indicators, tokens and cost, stop, retry, copy, rename, confirmed delete, phone layout), Settings → Models with usage, live provider status on Integrations.
+- Scripted test-only model server for browser tests and CI; live Ollama test (skipped when Ollama is not running).
+
+### Fixed
+- Invalid merged settings now return 422 instead of 500.
+- `scripts/e2e.ps1` no longer aborts when its output is redirected.
+
 ## [0.2.0] — 2026-12-23
 
 ### Added — Phase 2 (visual foundation)

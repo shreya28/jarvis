@@ -62,3 +62,15 @@ def test_devtools_reset_refuses_outside_test_env(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(devtools, "get_settings", lambda: Fake())
     assert devtools.main(["x", "reset-test-db"]) == 2
     assert devtools.main(["x"]) == 2
+
+
+def test_provider_settings_blank_values_and_prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis.core.config import Settings
+
+    monkeypatch.setenv("GEMINI_API_KEY", "   ")
+    monkeypatch.setenv("JARVIS_MODEL_PRICES", "")
+    s = Settings()  # type: ignore[call-arg]
+    assert s.gemini_api_key is None
+    assert s.model_prices == {}
+    monkeypatch.setenv("JARVIS_MODEL_PRICES", '{"gemini:m": [0.5, 1.5]}')
+    assert Settings().model_prices == {"gemini:m": (0.5, 1.5)}  # type: ignore[call-arg]
