@@ -18,7 +18,7 @@
 | Lint / types | ruff (incl. security rules), mypy (strict on `core/`) | backend | every commit |
 | Frontend unit | Vitest + React Testing Library | components, API client | every commit |
 | Frontend build | `next build`, `tsc --noEmit`, ESLint | whole web app | every commit |
-| End-to-end | Playwright | critical journeys (sign-in, chat, memory search...) | Phase 2+ |
+| End-to-end | Playwright + axe-core | critical journeys on desktop and mobile, both themes, four widths; `scripts/e2e.ps1` against `jarvis_test` | Phase 2+ (live) |
 | Mobile | Jest + React Native Testing Library | Phase 17 |
 | Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
 | Recovery & fault injection | pytest scenarios with container stop/kill | Phase 7+ |

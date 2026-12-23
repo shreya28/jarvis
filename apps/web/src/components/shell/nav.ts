@@ -1,0 +1,33 @@
+import {
+  Activity,
+  Bell,
+  Bot,
+  Brain,
+  LayoutDashboard,
+  MessagesSquare,
+  PlugZap,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavItem = { href: string; label: string; icon: LucideIcon; description: string; keywords?: string };
+
+export const NAV_PRIMARY: NavItem[] = [
+  { href: "/", label: "Command centre", icon: LayoutDashboard, description: "Status, briefing and recent activity" },
+  { href: "/conversations", label: "Conversations", icon: MessagesSquare, description: "Talk to JARVIS", keywords: "chat" },
+  { href: "/agents", label: "Agents", icon: Bot, description: "Agent registry and runs" },
+  { href: "/memory", label: "Memory", icon: Brain, description: "What JARVIS remembers", keywords: "facts knowledge" },
+  { href: "/integrations", label: "Integrations", icon: PlugZap, description: "Connected services", keywords: "gmail github calendar" },
+];
+
+export const NAV_SECONDARY: NavItem[] = [
+  { href: "/activity", label: "Activity", icon: Activity, description: "Everything that happened", keywords: "history audit log" },
+  { href: "/notifications", label: "Notifications", icon: Bell, description: "Alerts and updates" },
+  { href: "/settings", label: "Settings", icon: Settings, description: "Preferences, sessions and security", keywords: "theme preferences" },
+];
+
+export const NAV_ALL = [...NAV_PRIMARY, ...NAV_SECONDARY];
+
+export function isActive(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+}

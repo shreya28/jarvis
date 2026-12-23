@@ -1,0 +1,43 @@
+/**
+ * Build status of each capability, kept in step with docs/progress/MASTER_PROGRESS.md.
+ * "live" only once the phase checkpoint has passed its tests. Update this file in the same
+ * commit that completes a phase — never ahead of it.
+ */
+export type CapabilityStatus = "live" | "planned" | "blocked";
+export type Capability = { name: string; phase: number; status: CapabilityStatus; note?: string };
+
+export const CAPABILITIES: Capability[] = [
+  { name: "Secure sign-in & sessions", phase: 1, status: "live" },
+  { name: "Command centre & notifications", phase: 2, status: "live" },
+  { name: "Conversation", phase: 3, status: "planned" },
+  { name: "Voice", phase: 4, status: "planned" },
+  { name: "Long-term memory", phase: 5, status: "planned" },
+  { name: "Agents", phase: 6, status: "planned" },
+  { name: "Gmail", phase: 11, status: "planned" },
+  { name: "GitHub", phase: 12, status: "planned" },
+  { name: "Finance (statement import)", phase: 13, status: "planned" },
+  { name: "Calendar & documents", phase: 16, status: "planned" },
+];
+
+export type Integration = {
+  id: string;
+  name: string;
+  description: string;
+  phase: number;
+  status: "planned" | "blocked";
+  requires: string;
+};
+
+/** Every integration and what it needs. Blocked = no authorised public API available to individuals. */
+export const INTEGRATIONS: Integration[] = [
+  { id: "ollama", name: "Ollama (local models)", description: "Private, on-device language models.", phase: 3, status: "planned", requires: "Ollama running on this machine" },
+  { id: "gemini", name: "Google Gemini", description: "Cloud language model.", phase: 3, status: "planned", requires: "Your Gemini API key" },
+  { id: "openrouter", name: "OpenRouter", description: "Access to many hosted models.", phase: 3, status: "planned", requires: "Your OpenRouter API key" },
+  { id: "xai", name: "xAI Grok", description: "Cloud language model.", phase: 3, status: "planned", requires: "Your xAI API key" },
+  { id: "gmail", name: "Gmail", description: "Read, triage and draft email. Sending always needs your approval.", phase: 11, status: "planned", requires: "Google OAuth consent" },
+  { id: "calendar", name: "Google Calendar", description: "Schedule awareness and event drafts.", phase: 16, status: "planned", requires: "Google OAuth consent" },
+  { id: "github", name: "GitHub", description: "Repositories, issues and pull requests.", phase: 12, status: "planned", requires: "A GitHub App or fine-grained token" },
+  { id: "statements", name: "Bank statements (CSV/PDF)", description: "Import statements you download. JARVIS never stores banking passwords, PINs or OTPs.", phase: 13, status: "planned", requires: "Files you choose to import" },
+  { id: "linkedin", name: "LinkedIn", description: "Career tools. No public API for personal automation.", phase: 15, status: "blocked", requires: "Official API access (not available to individuals)" },
+  { id: "swiggy", name: "Swiggy / Blinkit", description: "Food and grocery ordering. No public ordering API.", phase: 14, status: "blocked", requires: "Official partner API access" },
+];

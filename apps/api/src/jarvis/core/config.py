@@ -25,7 +25,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 class Environment(StrEnum):

@@ -2,6 +2,18 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.2.0] — 2026-12-23
+
+### Added — Phase 2 (visual foundation)
+- API: notifications (list, mark read, mark all), activity history (paged, filtered), server-side user settings, session list and per-device revoke; migration `3880a144e813`.
+- Real-event notifications for owner setup and refresh-token reuse.
+- `python -m jarvis.devtools reset-test-db` (test database only).
+- Web: app shell with sidebar, mobile drawer, top bar, Ctrl+K command palette, JARVIS visualiser (7 states, reduced-motion still frame), command centre, activity, notifications, settings, integrations, and honest pages for conversations, agents and memory.
+- Playwright + axe end-to-end suite (desktop and mobile, both themes, four widths); `scripts/e2e.ps1`; CI end-to-end job.
+
+### Changed
+- Light theme accent, success and warning colours darkened to meet WCAG AA.
+
 ## [0.1.0] — 2026-12-23
 
 ### Added — Phase 0 (foundation planning)

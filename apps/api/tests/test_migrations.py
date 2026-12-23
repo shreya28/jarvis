@@ -23,7 +23,7 @@ def test_downgrade_to_base_and_back(migrated_db: str) -> None:
     engine = create_engine(migrated_db)
     try:
         tables = set(inspect(engine).get_table_names())
-        assert {"users", "sessions", "audit_events"}.isdisjoint(tables)
+        assert {"users", "sessions", "audit_events", "notifications", "user_settings"}.isdisjoint(tables)
         command.upgrade(cfg, "head")
         tables = set(inspect(engine).get_table_names())
         assert {"users", "sessions", "audit_events", "alembic_version"} <= tables

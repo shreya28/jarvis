@@ -45,3 +45,12 @@ class TokenOut(BaseModel):
 class AuthStatusOut(BaseModel):
     setup_required: bool = Field(description="True until the owner account exists")
     registration_open: bool
+
+
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    expires_at: datetime
+    user_agent: str | None
+    ip: str | None
+    current: bool

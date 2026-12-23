@@ -24,6 +24,8 @@ Invoke-Step "Web unit tests"  { npm test }
 Invoke-Step "Web build"       { npm run build }
 Pop-Location
 
+Write-Host "`nBrowser end-to-end tests run separately: scripts\e2e.ps1 (needs port 8040 free)." -ForegroundColor DarkGray
+
 if ($failed.Count -gt 0) {
     Write-Host "`nFAILED: $($failed -join ', ')" -ForegroundColor Red
     exit 1

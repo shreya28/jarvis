@@ -4,9 +4,9 @@ _Last updated: 2026-12-23_
 
 | Field | Value |
 |---|---|
-| Current phase | **Phase 2 — Visual foundation** (next, not started) |
+| Current phase | **Phase 3 — Conversational engine** (next) |
 | Current milestone | — |
-| Completed phases | Phase 0, Phase 1 |
+| Completed phases | Phase 0, Phase 1, Phase 2 |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -15,8 +15,8 @@ _Last updated: 2026-12-23_
 |---|---|---|---|
 | 0 | Foundation planning | ✅ Complete | [PHASE_00](PHASE_00.md) |
 | 1 | Core platform | ✅ Complete | [PHASE_01](PHASE_01.md) |
-| 2 | Visual foundation | ⏳ Next | [PHASE_02](PHASE_02.md) |
-| 3 | Conversational engine | Pending | needs cloud API keys (optional; Ollama works without) |
+| 2 | Visual foundation | ✅ Complete | [PHASE_02](PHASE_02.md) |
+| 3 | Conversational engine | ⏳ Next | cloud API keys optional; Ollama works without |
 | 4 | Voice | Pending | |
 | 5 | Long-term memory | Pending | |
 | 6 | Multi-agent orchestration | Pending | |
@@ -36,12 +36,12 @@ _Last updated: 2026-12-23_
 
 ## Test totals (latest full run, 2026-12-23)
 
-| Suite | Total | Passed | Failed | Blocked |
+| Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| API (pytest) | 45 | 45 | 0 | 0 |
-| Web (vitest) | 12 | 12 | 0 | 0 |
+| API (pytest) | 53 | 53 | 0 | 0 |
+| Web (vitest) | 27 | 27 | 0 | 0 |
+| E2E (Playwright + axe, desktop + mobile) | 39 | 38 | 0 | 1 (by design) |
 | Web build | 1 | 1 | 0 | 0 |
-| CI (GitHub Actions: API, Web, Secret scan) | 3 jobs | 3 | 0 | 0 |
 
 ## Known defects
 
@@ -53,7 +53,5 @@ None open.
 
 ## Next implementation steps
 
-1. Phase 2 design system extension and app shell.
-2. JARVIS visualiser with seven states.
-3. Activity, notifications and settings endpoints so every widget shows real data.
-4. Playwright E2E + axe in CI.
+1. Phase 3: provider abstraction (Ollama, Gemini, OpenRouter, xAI), routing and fallback, streaming, token/cost tracking, conversation storage.
+2. Conversation workspace UI wired to the orb states (listening → processing → speaking → completed/error).

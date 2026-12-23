@@ -3,5 +3,7 @@
 from jarvis.db.base import Base
 from jarvis.modules.audit import models as _audit  # noqa: F401
 from jarvis.modules.auth import models as _auth  # noqa: F401
+from jarvis.modules.notifications import models as _notifications  # noqa: F401
+from jarvis.modules.settings import models as _settings  # noqa: F401
 
 metadata = Base.metadata

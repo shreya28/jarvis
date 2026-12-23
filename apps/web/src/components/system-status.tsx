@@ -13,7 +13,7 @@ type State =
 
 const LABELS: Record<string, string> = { postgres: "Database (PostgreSQL)", redis: "Cache & events (Redis)" };
 
-export function SystemStatus() {
+export function SystemStatus({ onHealth }: { onHealth?: (healthy: boolean | null) => void }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const load = useCallback(async () => {
@@ -21,10 +21,12 @@ export function SystemStatus() {
     try {
       const [readiness, info] = await Promise.all([system.readiness(), system.info().catch(() => null)]);
       setState({ kind: "ready", readiness, info, checkedAt: new Date() });
+      onHealth?.(readiness.status === "ok");
     } catch (err) {
+      onHealth?.(false);
       setState({ kind: "error", message: err instanceof ApiError ? err.message : "Status check failed." });
     }
-  }, []);
+  }, [onHealth]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch on mount

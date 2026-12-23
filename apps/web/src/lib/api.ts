@@ -24,6 +24,9 @@ export class ApiError extends Error {
     this.status = problem.status;
     this.problem = problem;
   }
+  get requestId(): string | null {
+    return this.problem.request_id ?? null;
+  }
 }
 
 export type User = {
@@ -166,4 +169,87 @@ export const system = {
     throw new ApiError(await toProblem(res));
   },
   info: () => api<SystemInfo>("/api/v1/system/info"),
+};
+
+// ---------------------------------------------------------------- Phase 2
+
+export type NotificationLevel = "info" | "success" | "warning" | "error";
+export type Notification = {
+  id: string;
+  level: NotificationLevel;
+  title: string;
+  body: string | null;
+  source: string;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+export type NotificationList = { items: Notification[]; unread: number };
+
+export type ActivityItem = {
+  id: number;
+  action: string;
+  category: string;
+  label: string;
+  detail: Record<string, unknown>;
+  request_id: string | null;
+  created_at: string;
+};
+export type ActivityPage = { items: ActivityItem[]; next_before: number | null };
+
+export type QuietHours = { enabled: boolean; start: string; end: string };
+export type UserSettings = {
+  theme: "dark" | "light" | "system";
+  reduced_motion: "system" | "on" | "off";
+  density: "comfortable" | "compact";
+  assistant_name: string;
+  timezone: string;
+  quiet_hours: QuietHours;
+  desktop_notifications: boolean;
+};
+
+export type SessionInfo = {
+  id: string;
+  created_at: string;
+  expires_at: string;
+  user_agent: string | null;
+  ip: string | null;
+  current: boolean;
+};
+
+function qs(params: Record<string, string | number | boolean | null | undefined>): string {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== "") s.set(k, String(v));
+  const out = s.toString();
+  return out ? `?${out}` : "";
+}
+
+export const notifications = {
+  list: (opts: { unreadOnly?: boolean; limit?: number } = {}) =>
+    api<NotificationList>(`/api/v1/notifications${qs({ unread_only: opts.unreadOnly, limit: opts.limit })}`),
+  markRead: (id: string) => api<void>(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: "POST" }),
+  markAllRead: () => api<void>("/api/v1/notifications/read-all", { method: "POST" }),
+};
+
+export const activity = {
+  list: (opts: { limit?: number; before?: number | null; category?: string | null } = {}) =>
+    api<ActivityPage>(`/api/v1/activity${qs({ limit: opts.limit, before: opts.before, category: opts.category })}`),
+};
+
+export const settings = {
+  get: () => api<UserSettings>("/api/v1/settings"),
+  patch: (changes: Partial<UserSettings>) =>
+    api<UserSettings>("/api/v1/settings", { method: "PATCH", body: JSON.stringify(changes) }),
+};
+
+export const sessions = {
+  list: () => api<SessionInfo[]>("/api/v1/auth/sessions"),
+  revoke: (id: string) => api<void>(`/api/v1/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  logoutAll: async () => {
+    try {
+      await api<void>("/api/v1/auth/logout-all", { method: "POST" });
+    } finally {
+      setAccessToken(null);
+    }
+  },
 };

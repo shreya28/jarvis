@@ -1,12 +1,13 @@
 "use client";
 
-import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "ghost" | "outline";
+  variant?: "primary" | "ghost" | "outline" | "danger";
   loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 export function Button({ variant = "primary", loading, className, children, disabled, ...rest }: ButtonProps) {
@@ -23,6 +24,7 @@ export function Button({ variant = "primary", loading, className, children, disa
           "bg-accent text-accent-ink shadow-[0_0_0_1px_var(--glow),0_8px_24px_-12px_var(--glow)] hover:brightness-110",
         variant === "outline" && "border border-border-strong text-ink hover:bg-surface-hover",
         variant === "ghost" && "text-ink-2 hover:bg-surface-hover hover:text-ink",
+        variant === "danger" && "border border-danger/50 text-danger hover:bg-danger/10",
         className,
       )}
     >
@@ -98,5 +100,156 @@ export function Panel({ className, children }: { className?: string; children: R
     >
       {children}
     </section>
+  );
+}
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-[15px] text-ink-2">{description}</p>}
+      </div>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+const BADGE_TONES = {
+  neutral: "border-border-strong text-ink-2",
+  accent: "border-accent/40 bg-accent-soft text-accent",
+  success: "border-success/40 bg-success/10 text-success",
+  warning: "border-warning/40 bg-warning/10 text-warning",
+  danger: "border-danger/40 bg-danger/10 text-danger",
+} as const;
+export type BadgeTone = keyof typeof BADGE_TONES;
+
+export function Badge({ tone = "neutral", children, className }: { tone?: BadgeTone; children: ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        BADGE_TONES[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  children,
+  action,
+}: {
+  icon?: ReactNode;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-border-strong px-6 py-12 text-center">
+      {icon && <div className="text-muted">{icon}</div>}
+      <p className="font-medium text-ink">{title}</p>
+      {children && <div className="max-w-md text-sm text-ink-2">{children}</div>}
+      {action}
+    </div>
+  );
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("animate-pulse rounded-[var(--radius-md)] bg-surface-2", className)} />;
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+  description,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="flex items-start justify-between gap-6">
+      <div>
+        <label htmlFor={id} className="text-sm font-medium text-ink">
+          {label}
+        </label>
+        {description && (
+          <p id={`${id}-d`} className="mt-0.5 text-[13px] text-muted">
+            {description}
+          </p>
+        )}
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-describedby={description ? `${id}-d` : undefined}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors duration-200 disabled:opacity-50",
+          checked ? "border-accent bg-accent" : "border-border-strong bg-surface-2",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "absolute top-0.5 left-0.5 size-[18px] rounded-full bg-white shadow transition-transform duration-200",
+            checked && "translate-x-5",
+          )}
+        />
+      </button>
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-[var(--radius-md)] border border-border bg-bg-elevated p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "h-8 rounded-[calc(var(--radius-md)-2px)] px-3 text-[13px] transition-colors duration-150",
+            value === o.value ? "bg-surface-2 text-ink shadow-sm" : "text-muted hover:text-ink-2",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }

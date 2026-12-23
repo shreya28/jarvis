@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AuthProvider } from "@/lib/auth-context";
+import { MotionProvider } from "@/lib/motion-prefs";
 import { ThemeProvider, themeBootScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-dvh">
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <MotionProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </MotionProvider>
         </ThemeProvider>
       </body>
     </html>

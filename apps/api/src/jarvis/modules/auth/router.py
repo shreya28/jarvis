@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 import ipaddress
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from jarvis.core.config import Settings
-from jarvis.core.deps import CurrentUser, SessionDep, SettingsDep, get_rate_limiter
+from jarvis.core.deps import CurrentClaims, CurrentUser, SessionDep, SettingsDep, get_rate_limiter
 from jarvis.core.errors import NotAuthenticated, problem
 from jarvis.core.redis import RateLimiter
 from jarvis.modules.auth import service
-from jarvis.modules.auth.schemas import AuthStatusOut, LoginIn, RegisterIn, TokenOut, UserOut
+from jarvis.modules.auth.schemas import AuthStatusOut, LoginIn, RegisterIn, SessionOut, TokenOut, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -153,3 +154,25 @@ async def logout_all(user: CurrentUser, session: SessionDep, settings: SettingsD
 @router.get("/me", response_model=UserOut)
 async def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user)
+
+
+@router.get("/sessions", response_model=list[SessionOut])
+async def list_sessions(user: CurrentUser, claims: CurrentClaims, session: SessionDep) -> list[SessionOut]:
+    rows = await service.list_sessions(session, user.id)
+    return [
+        SessionOut(
+            id=s.id,
+            created_at=s.created_at,
+            expires_at=s.expires_at,
+            user_agent=s.user_agent,
+            ip=str(s.ip) if s.ip else None,
+            current=s.id == claims.session_id,
+        )
+        for s in rows
+    ]
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_session(session_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Response:
+    await service.revoke_session(session, user.id, session_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

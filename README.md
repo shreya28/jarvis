@@ -2,14 +2,16 @@
 
 JARVIS is a personal AI operating system: a local-first core that will understand, remember, research, build and act on the owner's behalf — with every consequential action gated by explicit approval.
 
-> **Status (2026-12-23): Phase 1 — Core platform complete.** Sign-up/sign-in, sessions, database, cache, health checks and the web shell work end to end. AI conversation, voice, memory, agents and integrations are **planned, not built yet** — see the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
+> **Status (2026-12-23): Phase 2 — Visual foundation complete.** Sign-in, sessions and the full JARVIS interface (command centre, visualiser, activity, notifications, settings, command palette) work end to end. AI conversation, voice, memory, agents and integrations are **planned, not built yet** — see the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
 
 ## What works today
 
 - **API** (FastAPI, Python 3.11): versioned `/api/v1`, owner bootstrap, Argon2id passwords, 15-minute access tokens, rotating refresh tokens with theft detection, login rate limiting, audit log, problem+json errors with request IDs, structured JSON logs, `/health/live` and `/health/ready`.
 - **Database**: PostgreSQL 17 + pgvector with Alembic migrations; Redis 7.4.
-- **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, and a dashboard that shows live system readiness; dark (default) and light themes; keyboard and screen-reader friendly.
-- **Tests**: 45 backend tests (unit + integration against real Postgres/Redis + migration cycle/drift), 12 frontend tests, production build, CI on GitHub Actions.
+- **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
+- **Tests**: 53 backend tests (unit + integration against real Postgres/Redis + migration cycle/drift), 27 frontend unit tests, 38 end-to-end browser tests (Playwright + axe, desktop and mobile), production build, CI on GitHub Actions.
+
+Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 
 ## Quick start (Windows)
 

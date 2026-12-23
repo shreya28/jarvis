@@ -16,6 +16,7 @@ from jarvis.core.errors import (
     InvalidCredentials,
     JarvisError,
     NotAuthenticated,
+    NotFound,
     RateLimited,
 )
 from jarvis.core.logging import get_logger
@@ -31,6 +32,7 @@ from jarvis.core.security import (
 )
 from jarvis.modules.audit import service as audit
 from jarvis.modules.auth.models import AuthSession, User
+from jarvis.modules.notifications.service import notify
 
 log = get_logger(__name__)
 
@@ -133,6 +135,15 @@ async def register(
     await session.flush()
     tokens = await _issue(session, user, settings, client)
     audit.record(session, "auth.register", user.id, role=user.role)
+    notify(
+        session,
+        user.id,
+        "Your JARVIS core is set up",
+        source="auth",
+        level="success",
+        body="Sign-in, sessions and system health are active. More capabilities arrive phase by phase.",
+        link="/settings",
+    )
     await session.commit()
     log.info("user_registered", user_id=str(user.id), role=user.role)
     return tokens
@@ -202,6 +213,15 @@ async def refresh(
         audit.record(
             session, "auth.refresh_reuse_detected", current.user_id, family_id=str(current.family_id)
         )
+        notify(
+            session,
+            current.user_id,
+            "A sign-in session was ended for safety",
+            source="auth",
+            level="warning",
+            body="An old session token was reused (it may have been copied). The session was closed.",
+            link="/settings",
+        )
         await session.commit()
         log.warning("refresh_token_reuse", user_id=str(current.user_id))
         raise NotAuthenticated("Session ended for security reasons. Please sign in again.")
@@ -246,3 +266,27 @@ async def logout_all(session: AsyncSession, user_id: uuid.UUID) -> int:
     audit.record(session, "auth.logout_all", user_id)
     await session.commit()
     return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+async def list_sessions(session: AsyncSession, user_id: uuid.UUID) -> list[AuthSession]:
+    """Active (not revoked, not expired) sessions, newest first."""
+    now = datetime.now(UTC)
+    q = (
+        select(AuthSession)
+        .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None), AuthSession.expires_at > now)
+        .order_by(AuthSession.created_at.desc())
+    )
+    return list((await session.execute(q)).scalars())
+
+
+async def revoke_session(session: AsyncSession, user_id: uuid.UUID, session_id: uuid.UUID) -> None:
+    target = await session.get(AuthSession, session_id)
+    if target is None or target.user_id != user_id:
+        raise NotFound("Session not found.")
+    await session.execute(
+        update(AuthSession)
+        .where(AuthSession.family_id == target.family_id, AuthSession.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(UTC))
+    )
+    audit.record(session, "auth.session_revoked", user_id)
+    await session.commit()

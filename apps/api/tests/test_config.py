@@ -50,3 +50,15 @@ def test_test_env_uses_test_database() -> None:
 def test_secrets_not_in_repr() -> None:
     s = make()
     assert "k" * 40 not in repr(s)
+
+
+def test_devtools_reset_refuses_outside_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis import devtools
+    from jarvis.core.config import Environment
+
+    class Fake:
+        env = Environment.DEVELOPMENT
+
+    monkeypatch.setattr(devtools, "get_settings", lambda: Fake())
+    assert devtools.main(["x", "reset-test-db"]) == 2
+    assert devtools.main(["x"]) == 2

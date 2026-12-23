@@ -43,13 +43,13 @@
   --ink: #0b1526;
   --ink-2: #2b3a52;
   --muted: #56647c;
-  --accent: #0a8fb0;
+  --accent: #00708c;
   --accent-2: #2f63d9;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(10, 143, 176, 0.1);
-  --glow: rgba(10, 143, 176, 0.25);
-  --success: #12875a;
-  --warning: #a86a00;
+  --accent-soft: rgba(0, 112, 140, 0.09);
+  --glow: rgba(0, 112, 140, 0.22);
+  --success: #0b6e47;
+  --warning: #865400;
   --danger: #c4283a;
   --focus: #0a6f89;
   color-scheme: light;
@@ -113,6 +113,16 @@ body::before {
   border-radius: 4px;
 }
 
+/* Reduced motion: OS setting (media query) or the in-app preference (.reduce-motion on <html>). */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -122,4 +132,14 @@ body::before {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Scrollbars that match the surfaces */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.compact {
+  --density: 0.8;
 }

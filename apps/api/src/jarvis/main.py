@@ -14,8 +14,11 @@ from jarvis.core.logging import configure_logging, get_logger
 from jarvis.core.middleware import RequestContextMiddleware
 from jarvis.core.redis import RateLimiter, create_redis
 from jarvis.db.session import Database
+from jarvis.modules.activity.router import router as activity_router
 from jarvis.modules.auth.router import router as auth_router
 from jarvis.modules.health.router import router as health_router
+from jarvis.modules.notifications.router import router as notifications_router
+from jarvis.modules.settings.router import router as settings_router
 from jarvis.modules.system.router import router as system_router
 
 API_V1 = "/api/v1"
@@ -62,6 +65,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1 = APIRouter(prefix=API_V1)
     v1.include_router(auth_router)
     v1.include_router(system_router)
+    v1.include_router(activity_router)
+    v1.include_router(notifications_router)
+    v1.include_router(settings_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

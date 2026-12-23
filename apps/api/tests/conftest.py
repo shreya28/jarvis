@@ -65,7 +65,12 @@ def migrated_db(settings: Settings) -> Iterator[str]:
 def _truncate(url: str) -> None:
     engine = create_engine(url)
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE audit_events, sessions, users RESTART IDENTITY CASCADE"))
+        conn.execute(
+            text(
+                "TRUNCATE audit_events, notifications, user_settings, sessions, users"
+                " RESTART IDENTITY CASCADE"
+            )
+        )
     engine.dispose()
 
 

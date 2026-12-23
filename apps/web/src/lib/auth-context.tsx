@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { auth, refreshSession, type User } from "@/lib/api";
+import { auth, refreshSession, sessions, type User } from "@/lib/api";
 
 type AuthState =
   | { status: "loading"; user: null }
@@ -12,6 +12,7 @@ type AuthContextValue = AuthState & {
   signIn: (email: string, password: string) => Promise<void>;
   setUp: (email: string, displayName: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  signOutEverywhere: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -53,7 +54,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ ...state, signIn, setUp, signOut }), [state, signIn, setUp, signOut]);
+  const signOutEverywhere = useCallback(async () => {
+    try {
+      await sessions.logoutAll();
+    } finally {
+      setState({ status: "signed-out", user: null });
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ ...state, signIn, setUp, signOut, signOutEverywhere }),
+    [state, signIn, setUp, signOut, signOutEverywhere],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
