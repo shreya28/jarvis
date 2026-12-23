@@ -41,6 +41,7 @@ _Last updated: 2026-12-23_
 | API (pytest) | 45 | 45 | 0 | 0 |
 | Web (vitest) | 12 | 12 | 0 | 0 |
 | Web build | 1 | 1 | 0 | 0 |
+| CI (GitHub Actions: API, Web, Secret scan) | 3 jobs | 3 | 0 | 0 |
 
 ## Known defects
 

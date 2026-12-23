@@ -31,7 +31,8 @@
 | Python deps | `pip-audit` | ✅ no known vulnerabilities (after upgrading venv setuptools) |
 | Node deps | `npm audit --omit=dev` | ✅ 0 vulnerabilities |
 | API image | `docker build` + container run: `alembic current` = head, `/health/ready` 200 | ✅ |
-| Web image | `docker build` | see "Remaining issues" |
+| Web image | `docker build` + container run: `/login` 200 with CSP and frame headers | ✅ |
+| CI (GitHub Actions) | API, Web, Secret scan jobs | ✅ green on run 51231874188 (first run failed: gitleaks flagged a literal test password → fixed, see #7) |
 | Manual E2E (built-in browser against `next start` + API) | setup → dashboard → reload keeps session → light/dark → sign out → login | ✅ |
 | Persistence | restarted API, web, Postgres and Redis containers; owner account and sign-in survived | ✅ |
 
@@ -45,12 +46,13 @@
 | 4 | Browser console showed a red 401 on every signed-out page load | `/auth/refresh` returns 204 when no cookie is present; client treats 204 as signed out |
 | 5 | API container crashed computing the repo path (`parents[5]`) when installed as a package | `.env` located by walking up to the repo root, else env vars only (`JARVIS_ENV_FILE` override) |
 | 6 | venv shipped setuptools 65.5 with known CVEs | upgrade in setup script, CI and local venv |
+| 7 | CI secret scan flagged the literal sample password in `tests/conftest.py` | password generated per test run |
 
 ## Remaining issues / notes
 
 - Test suite takes 10–100 s locally depending on free RAM (machine had ~0.4 GB free while other projects' stacks ran).
 - E2E is manual in Phase 1; automated Playwright E2E arrives with Phase 2's UI.
-- CI has not run yet at the time of writing; its first run happens on the initial push (result recorded in MASTER_PROGRESS).
+- The full `--profile app` compose stack (API + web containers together) was not started as one stack; each image was smoke-tested on its own against the running database. To be exercised in Phase 2.
 
 ## Acceptance
 
