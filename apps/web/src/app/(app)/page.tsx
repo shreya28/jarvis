@@ -89,9 +89,9 @@ function Capabilities() {
       <p className="mt-1 text-xs text-muted">
         What this installation can do today. Nothing is marked live before its tests pass.
       </p>
-      <ul className="mt-4 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
+      <ul className="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
         {CAPABILITIES.map((c) => (
-          <li key={c.name} className="flex items-center justify-between gap-3 text-sm">
+          <li key={c.name} className="flex min-w-0 items-center justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2 text-ink-2">
               {c.status === "live" ? (
                 <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden />

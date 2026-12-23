@@ -12,5 +12,5 @@ test("create the owner account through the setup screen", async ({ page }) => {
   await page.getByLabel("Email").fill(OWNER.email);
   await page.getByLabel("Password", { exact: true }).fill(OWNER.password);
   await page.getByRole("button", { name: /create|set up|continue/i }).click();
-  await expect(page.getByRole("heading", { name: OWNER.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: OWNER.name })).toBeVisible({ timeout: 30_000 }); // Argon2id hashing on a cold API can be slow
 });

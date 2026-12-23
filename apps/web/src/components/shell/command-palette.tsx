@@ -126,6 +126,18 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       } else if (e.key === "Tab") {
         e.preventDefault(); // keep focus inside the dialog
         inputRef.current?.focus();
+      } else if (
+        e.key.length === 1 &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        document.activeElement !== inputRef.current
+      ) {
+        // Typed before focus reached the input (fast typists, right after Ctrl+K): keep the character.
+        e.preventDefault();
+        setQuery((q) => q + e.key);
+        setIndex(0);
+        inputRef.current?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
