@@ -55,6 +55,8 @@ Cloud providers have **not** been exercised against the real services, because n
 | Web vitest | 32 | 32 | 0 | +5: SSE parser (split chunks, CRLF, partial), model formatting, provider status |
 | Playwright E2E (desktop + Pixel 7) | 49 | 48 | 0 | 1 skipped by design. +10 chat tests: streaming reply saved with tokens; tool use; Stop keeps partial text; rename/search/delete with confirmation; honest provider status; settings model choice persists |
 
+**GitHub CI:** run 51276063341 on `b031d4d`. All 4 jobs passed (secret scan, API, web, end-to-end).
+
 The browser tests use a **scripted, test-only model server** (`apps/api/tests/e2e_fake_model_server.py`), so they need no GPU, model download or key. `scripts/e2e.ps1` and CI start it automatically. The live Ollama test runs against your real local model and is skipped when Ollama is not running.
 
 ## Errors found and fixed during the phase
