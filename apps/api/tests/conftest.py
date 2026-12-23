@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import secrets
 import sys
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -29,7 +30,8 @@ from jarvis.core.config import Settings, get_settings
 from jarvis.main import create_app
 
 API_ROOT = Path(__file__).resolve().parents[1]
-STRONG_PASSWORD = "correct-horse-battery-staple-42"
+# Generated per run so no credential-looking literal lives in the repo.
+STRONG_PASSWORD = "pw-" + secrets.token_urlsafe(18)
 
 
 def _test_settings(**overrides: object) -> Settings:
