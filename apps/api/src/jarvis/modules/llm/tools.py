@@ -83,6 +83,27 @@ async def _recent_activity(ctx: ToolContext, args: dict[str, Any]) -> dict[str, 
     return {"events": [{"action": a, "at": t.astimezone(UTC).isoformat(timespec="seconds")} for a, t in rows]}
 
 
+async def _find_procedure(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    """The owner's saved step-by-step procedures whose name or description mentions the query."""
+    from jarvis.modules.memory.models import Procedure
+
+    q = " ".join(str(args.get("query") or "").split())[:80]
+    stmt = select(Procedure).where(Procedure.user_id == ctx.user_id)
+    if q:
+        like = f"%{q.replace('%', '').replace('_', '')}%"
+        stmt = stmt.where(Procedure.name.ilike(like) | Procedure.description.ilike(like))
+    rows = list((await ctx.session.execute(stmt.order_by(Procedure.updated_at.desc()).limit(5))).scalars())
+    return {
+        "procedures": [
+            {"name": p.name, "description": p.description, "steps": p.steps, "version": p.version}
+            for p in rows
+        ],
+        "note": "Follow the owner's procedure when one fits the task."
+        if rows
+        else "No saved procedure matches.",
+    }
+
+
 async def _unread_notifications(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     rows = (
         await ctx.session.execute(
@@ -231,7 +252,12 @@ async def _create_reminder(ctx: ToolContext, args: dict[str, Any]) -> dict[str, 
     note = Notification(user_id=ctx.user_id, level="info", title=title, body=body or None, source="agents")
     ctx.session.add(note)
     await ctx.session.commit()
-    return {"created": True, "id": str(note.id), "title": title}
+    return {
+        "created": True,
+        "id": str(note.id),
+        "title": title,
+        "note": "Shown in notifications now. JARVIS cannot schedule it for a later time yet.",
+    }
 
 
 async def _save_procedure(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -319,6 +345,18 @@ TOOLS: dict[str, Tool] = {
             _search_memory,
         ),
         Tool(
+            "find_procedure",
+            "Look up the owner's saved step-by-step procedures (how they like something done). Read-only.",
+            {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "words from the task, e.g. 'weekly review'"}
+                },
+            },
+            1,
+            _find_procedure,
+        ),
+        Tool(
             "get_unread_notifications",
             "Count and list the owner's unread JARVIS notifications. Read-only.",
             {"type": "object", "properties": {}},
@@ -347,7 +385,8 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             "create_reminder",
-            "Create a reminder for the owner (appears in their JARVIS notifications).",
+            "Create a reminder for the owner. It appears in JARVIS notifications straight away; "
+            "reminders at a set time are not available yet, so never say it will appear later.",
             {
                 "type": "object",
                 "properties": {"title": _TEXT, "body": _TEXT},

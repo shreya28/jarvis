@@ -44,7 +44,10 @@ import { useAsync } from "@/lib/use-async";
 type Tab = "memories" | "timeline" | "connections" | "procedures" | "conversations" | "controls";
 
 export function sourceLabel(item: Pick<MemoryItem, "source">): string {
-  return item.source === "conversation" ? "Learned from a conversation" : item.source === "import" ? "Imported" : "Added by you";
+  if (item.source === "conversation") return "Learned from a conversation";
+  if (item.source === "import") return "Imported";
+  if (item.source === "agent") return "Saved by an agent";
+  return "Added by you";
 }
 
 function useDebounced<T>(value: T, ms = 300): T {

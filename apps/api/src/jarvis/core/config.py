@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"

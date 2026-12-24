@@ -118,7 +118,7 @@ export function ProceduresPanel({ onChange, icon }: { onChange: () => void; icon
     <div className="flex flex-col gap-4">
       <div className="flex justify-between gap-3">
         <p className="max-w-2xl text-sm text-ink-2">
-          Step-by-step ways you like things done. Agents will use them as recipes from Phase 6.
+          Step-by-step ways you like things done. Agents look them up and follow them when a task matches.
         </p>
         {!adding && (
           <Button onClick={() => setAdding(true)}>

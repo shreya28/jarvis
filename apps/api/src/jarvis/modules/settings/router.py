@@ -45,6 +45,9 @@ class SettingsData(BaseModel):
     # Memory (Phase 5).
     use_memory: bool = True  # give relevant memories to the model
     learn_from_conversations: bool = True  # extract new memories from what the owner says
+    # Agents (Phase 6). Reversible (L2) actions such as saving a memory or a reminder run without asking;
+    # destructive (L3) and financial/external (L4) actions always need approval, whatever this says.
+    agents_auto_reversible: bool = True
 
     @field_validator("fallback_models")
     @classmethod
@@ -72,6 +75,7 @@ class SettingsPatch(BaseModel):
     wake_word_enabled: bool | None = None
     use_memory: bool | None = None
     learn_from_conversations: bool | None = None
+    agents_auto_reversible: bool | None = None
 
 
 async def load(session: SessionDep, user: CurrentUser) -> SettingsData:

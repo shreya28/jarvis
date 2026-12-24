@@ -9,6 +9,13 @@ Replies:
   * "slow ..."           → streams 40 words, 150 ms apart (lets tests press Stop mid-reply)
   * "what time is it"    → asks to call the get_current_time tool first, then answers
   * anything else        → "Echo: <your message>" in a few chunks
+
+Agents (Phase 6), recognised by their system prompt:
+  * planner              → a goal with "forget" becomes one Memory Agent step; anything else becomes
+                           Research + Productivity in parallel, then Document using both results
+  * Memory Agent         → asks for forget_memory (L3, needs approval), then reports
+  * Productivity Agent   → calls create_reminder (L2), then reports
+  * other agents         → a short structured result; QA review approves; the summary says "Done"
 """
 
 from __future__ import annotations
@@ -72,9 +79,61 @@ class Handler(BaseHTTPRequestHandler):
 
         system = next((m.get("content", "") for m in messages if m.get("role") == "system"), "") or ""
 
+        def say(text: str) -> None:
+            send(chunk({"content": text}))
+            send(chunk({}, "stop"))
+
+        def call(name: str, args: dict[str, Any]) -> None:
+            fn = {"name": name, "arguments": json.dumps(args)}
+            send(chunk({"tool_calls": [{"index": 0, "id": f"call_{name}", "function": fn}]}))
+            send(chunk({}, "tool_calls"))
+
+        def result(summary: str, text: str = "") -> None:
+            say(json.dumps({"summary": summary, "result": text or summary, "handoff": ""}))
+
+        agent = re.match(r"You are the (\w+) Agent of JARVIS, a personal", system)
+        after_tool = last.get("role") == "tool"
+
         try:
             lowered = user_text.lower()
-            if system.startswith("You extract durable facts"):
+            if system.startswith("You are the planner"):
+                if "forget" in lowered:
+                    steps = [{"id": "s1", "agent": "memory", "task": "Forget the owner's home city."}]
+                else:
+                    steps = [
+                        {"id": "s1", "agent": "research", "task": "Compare morning and evening workouts."},
+                        {
+                            "id": "s2",
+                            "agent": "productivity",
+                            "task": "Set a reminder for the first workout.",
+                        },
+                        {
+                            "id": "s3",
+                            "agent": "document",
+                            "task": "Write a one-week plan.",
+                            "depends_on": ["s1", "s2"],
+                        },
+                    ]
+                say(json.dumps({"steps": steps}))
+            elif system.startswith("You are the QA Agent of JARVIS.\nReview"):
+                say(json.dumps({"approved": True, "issues": [], "notes": "The plan answers the goal."}))
+            elif system.startswith("You are the Core Agent of JARVIS.\nWrite the final answer"):
+                say("**Done.** Your week is planned and the reminder is set.")
+            elif agent and agent.group(1) == "Memory":
+                if after_tool:
+                    result("Asked to delete the home city memory; waiting for approval.")
+                else:
+                    call("forget_memory", {"subject": "home city"})
+            elif agent and agent.group(1) == "Productivity":
+                if after_tool:
+                    result("Reminder set for Monday 7 am.")
+                else:
+                    call("create_reminder", {"title": "Morning workout", "body": "Monday 7 am"})
+            elif agent:
+                result(
+                    f"{agent.group(1)} Agent finished its part.", f"Notes from the {agent.group(1)} Agent."
+                )
+            elif system.startswith("You extract durable facts"):
                 # Memory extraction: "I live in X" becomes a fact; anything else teaches nothing.
                 found = re.search(r"\bi live in ([A-Za-z ]+)", user_text, re.IGNORECASE)
                 memories = []

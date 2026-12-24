@@ -7,7 +7,17 @@ import { NAV_PRIMARY, NAV_SECONDARY, isActive, type NavItem } from "@/components
 import { cn } from "@/lib/cn";
 import { useNotifications } from "@/lib/notifications-context";
 
-function NavLink({ item, onNavigate, badge }: { item: NavItem; onNavigate?: () => void; badge?: number }) {
+function NavLink({
+  item,
+  onNavigate,
+  badge,
+  badgeLabel = "unread",
+}: {
+  item: NavItem;
+  onNavigate?: () => void;
+  badge?: number;
+  badgeLabel?: string;
+}) {
   const pathname = usePathname();
   const active = isActive(pathname, item.href);
   const Icon = item.icon;
@@ -34,7 +44,7 @@ function NavLink({ item, onNavigate, badge }: { item: NavItem; onNavigate?: () =
         <span className="ml-auto rounded-full bg-accent px-1.5 py-px text-[10px] font-semibold text-accent-ink">
           <span className="sr-only">, </span>
           {badge > 99 ? "99+" : badge}
-          <span className="sr-only"> unread</span>
+          <span className="sr-only"> {badgeLabel}</span>
         </span>
       ) : null}
     </Link>
@@ -42,7 +52,7 @@ function NavLink({ item, onNavigate, badge }: { item: NavItem; onNavigate?: () =
 }
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { unread } = useNotifications();
+  const { unread, pendingApprovals } = useNotifications();
   return (
     <div className="flex h-full flex-col gap-6 px-3 py-4">
       <div className="px-2">
@@ -50,7 +60,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <nav aria-label="Primary" className="flex flex-col gap-0.5">
         {NAV_PRIMARY.map((item) => (
-          <NavLink key={item.href} item={item} onNavigate={onNavigate} />
+          <NavLink
+            key={item.href}
+            item={item}
+            onNavigate={onNavigate}
+            badge={item.href === "/agents" ? pendingApprovals : undefined}
+            badgeLabel="waiting for your approval"
+          />
         ))}
       </nav>
       <div className="mx-2 h-px bg-border" />

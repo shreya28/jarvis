@@ -13,6 +13,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_recent_activity: "Looked at recent activity",
   get_unread_notifications: "Checked notifications",
   search_memory: "Searched memory",
+  find_procedure: "Looked up a procedure",
 };
 
 /** Which memories JARVIS was given for a reply, so the owner can always see what it used. */

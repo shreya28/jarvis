@@ -2,6 +2,17 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.6.0] — 2026-12-24
+
+### Added — Phase 6 (agents and permission gateway)
+- Agent registry with 15 agents (instructions, tools, maximum permission level, honest status); a new agent is one registry entry. See ADR 0007.
+- Permission gateway: L1 read-only, L2 reversible (optional auto-allow), L3 destructive (approval), L4 financial or external (approval plus typed code). Tools without an integration are listed as blocked and never run; sensitive arguments are refused.
+- Approvals bound to a SHA-256 hash of the exact action, single-use (atomic claim), expiring after 24 hours, tamper-checked before running, owner-only, audited.
+- LangGraph orchestrator: Core-agent planning with dependencies (keyword fallback), parallel steps, handoffs of results and notes, structured outputs, retries with backoff, Core-agent takeover, skipped dependents, QA review (never of its own work), final summary, cancel, interrupted-run marking at startup.
+- New tools: `remember`, `create_reminder`, `save_procedure` (L2), `forget_memory` (L3), `find_procedure` (L1, agents follow saved procedures); blocked placeholders for web search, browser, desktop, email, GitHub, finance, orders and job applications.
+- API: `/agents`, `/agents/runs`, `/agents/runs/{id}`, `/agents/runs/{id}/cancel`, `/approvals`, `/approvals/{id}/approve|reject`; setting `agents_auto_reversible`.
+- Web: Agents page (runs with live stages and steps, approvals inbox, all agents), sidebar badge for approvals waiting, approval dialogs.
+
 ## [0.5.1] — 2026-12-24
 
 ### Added — Phase 5.1 (memory specification gaps)

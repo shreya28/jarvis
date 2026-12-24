@@ -29,6 +29,9 @@
 | Memory benchmark | `python -m jarvis.modules.memory.benchmark` (real embeddings); offline variant in pytest | recall@1/@3 per search mode on 25 synthetic memories and 20 queries; updated facts never come back stale | Phase 5+ (live) |
 | Memory (browser) | scripted model server that learns "I live in X" | add/edit/history/pin/delete, refused PIN, learning then recall with "Used 1 memory", past-conversation search, procedures, encrypted export → forget all → import | Phase 5+ (live) |
 | Backups | `pytest -m live` with the Postgres container | dump, manifest, second copy, damage detection, encrypted backup, retention, restore into a scratch database with matching row counts | Phase 5+ (live) |
+| Agents (API) | scripted model provider routed by system prompt | registry and extensibility, gateway decisions per level, chat cannot skip the gateway, parallel stages, handoffs and shared context, retries then Core takeover, skipped dependents, retries never repeat a change, QA never reviews its own work, approvals (single use, hash, expiry, typed L4 code, owner only), cancel, interrupted runs | Phase 6+ (live) |
+| Agents (live) | `pytest -m live tests/test_agents_live.py` with the real local model | Checkpoint 6: a goal handled by at least three specialised agents, reviewed, completed | Phase 6+ (live) |
+| Agents (browser) | scripted model server | registry honesty, three agents in parallel stages with handoff and review, destructive action waits for approval then runs once | Phase 6+ (live) |
 | Mobile | Jest + React Native Testing Library | Phase 17 |
 | Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
 | Recovery & fault injection | pytest scenarios with container stop/kill | Phase 7+ |

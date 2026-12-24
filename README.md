@@ -2,7 +2,7 @@
 
 JARVIS is a personal AI operating system: a local-first core that will understand, remember, research, build and act on the owner's behalf — with every consequential action gated by explicit approval.
 
-> **Status (2026-12-24): Phase 5 — Long-term memory complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. Agents and the service integrations are **planned, not built yet**. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
+> **Status (2026-12-24): Phase 6 — Agents complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
 
 ## What works today
 
@@ -10,9 +10,10 @@ JARVIS is a personal AI operating system: a local-first core that will understan
 - **Database**: PostgreSQL 17 + pgvector with Alembic migrations; Redis 7.4.
 - **Conversation**: streaming chat with Markdown replies, model choice per conversation, automatic fallback, read-only tools (time, activity, notifications), token and cost tracking, stop/retry, search, rename and confirmed delete.
 - **Memory**: learns lasting facts from what you say (never secrets), hybrid search by meaning and keyword with local embeddings, versioned history with sources, procedures, past-conversation search, encrypted export/import, and database backups that are checked by restoring them.
+- **Agents**: 15 specialised agents on LangGraph (Core, Research, Coding, GitHub, Email, Browser, Desktop, Memory, Finance, Commerce, Career, Document, Security, QA, Productivity). The Core Agent plans, independent steps run in parallel, results are handed on and reviewed by the QA Agent, failures are retried and taken over. Every tool call goes through one permission gateway (L1 read-only → L4 money/external); destructive actions need your approval, and money or external actions also need a typed code. Agents whose integrations are not built yet are marked “Not connected”.
 - **Voice**: push-to-talk (hold or click the mic), local speech-to-text (faster-whisper), spoken replies (Piper) you can interrupt, optional wake word (openWakeWord), microphone choice, and a red “Mic on” indicator with one-click mute whenever the microphone is open.
 - **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
-- **Tests**: 139 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, and live checks of the local model, voice engines and backup restore), 41 frontend unit tests, 63 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
+- **Tests**: 168 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, and live checks of the local model, voice engines and backup restore), 52 frontend unit tests, 71 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
 
 Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 
@@ -64,6 +65,15 @@ Everything runs on this PC; audio is processed in memory and not stored. On a PC
 4. **Memory → Controls & backup** turns learning or memory use off, and erases everything after a typed confirmation.
 
 JARVIS refuses to store passwords, PINs, OTPs, card, bank or ID numbers, even if asked.
+
+## Using agents
+
+1. Open **Agents**, type a goal (for example “Plan my workouts for next week and remind me on Monday”) and press **Start**.
+2. Watch the plan run: each stage shows which agents work in parallel, what tools they used, and whether the gateway allowed, refused or held an action.
+3. When an agent wants to delete something, it appears under **Approvals** (and as a badge on Agents in the sidebar). Review the exact action and approve or decline. Money or external actions (none are connected yet) would also need you to type a code.
+4. **All agents** lists every agent, its tools, the highest level it may request, and which integrations are not connected yet. The switch “Allow reversible changes without asking” controls L2 actions such as saving a memory or a reminder.
+
+With the local 3B model, planning is sometimes unusable; JARVIS then picks agents by keywords and says so on the run. A larger local model or a cloud key plans better.
 
 ## Backups
 

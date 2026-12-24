@@ -16,6 +16,8 @@ from jarvis.core.middleware import RequestContextMiddleware
 from jarvis.core.redis import RateLimiter, create_redis
 from jarvis.db.session import Database
 from jarvis.modules.activity.router import router as activity_router
+from jarvis.modules.agents.orchestrator import mark_interrupted
+from jarvis.modules.agents.router import router as agents_router
 from jarvis.modules.auth.router import router as auth_router
 from jarvis.modules.conversations.router import router as conversations_router
 from jarvis.modules.health.router import router as health_router
@@ -46,6 +48,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.embedder = make_embedder(settings)
         app.state.background_tasks = set()
         app.state.voice.start()
+        app.state.agent_locks = {}
+        interrupted = await mark_interrupted(app.state.db)
+        if interrupted:
+            log.warning("agent_runs_interrupted", count=interrupted)
         log.info("startup", version=__version__, env=settings.env.value)
         try:
             yield
@@ -89,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(conversations_router)
     v1.include_router(voice_router)
     v1.include_router(memory_router)
+    v1.include_router(agents_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

@@ -214,6 +214,7 @@ export type UserSettings = {
   wake_word_enabled: boolean;
   use_memory: boolean;
   learn_from_conversations: boolean;
+  agents_auto_reversible: boolean;
 };
 
 export type SessionInfo = {
@@ -298,7 +299,7 @@ export type MemoryItem = {
   content: string;
   importance: number;
   pinned: boolean;
-  source: "manual" | "conversation" | "import";
+  source: "manual" | "conversation" | "import" | "agent";
   source_conversation_id: string | null;
   source_message_id: string | null;
   happened_on: string | null;
@@ -458,4 +459,109 @@ export const memory = {
     const data = await bytesToBase64(await file.arrayBuffer());
     return api<ImportResult>(`${M}/import`, { method: "POST", body: JSON.stringify({ passphrase, data }) });
   },
+};
+
+// ------------------------------------------------------------------ agents (Phase 6)
+
+export type AgentStatus = "live" | "limited" | "planned";
+export type AgentTool = { name: string; description: string; level: number; available: boolean; blocked: string | null };
+export type Agent = {
+  name: string;
+  title: string;
+  description: string;
+  status: AgentStatus;
+  note: string;
+  max_level: number;
+  tools: AgentTool[];
+};
+export type RunStatus = "planning" | "running" | "waiting_approval" | "completed" | "failed" | "cancelled";
+export type StepStatus = "pending" | "running" | "waiting_approval" | "done" | "failed" | "skipped" | "cancelled";
+export type ToolCallRecord = {
+  agent: string;
+  tool: string;
+  arguments: Record<string, unknown>;
+  level: number;
+  decision: "allow" | "approval" | "deny";
+  reason: string;
+  ok: boolean;
+  approval_id?: string;
+};
+export type AgentStep = {
+  id: string;
+  key: string;
+  agent: string;
+  handled_by: string | null;
+  task: string;
+  depends_on: string[];
+  status: StepStatus;
+  attempts: number;
+  output: { summary?: string; result?: string; handoff?: string } | null;
+  tool_calls: ToolCallRecord[];
+  model_ref: string | null;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+};
+export type ApprovalStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "expired"
+  | "executing"
+  | "executed"
+  | "failed"
+  | "cancelled";
+export type Approval = {
+  id: string;
+  run_id: string | null;
+  step_id: string | null;
+  agent: string;
+  tool: string;
+  arguments: Record<string, unknown>;
+  level: number;
+  summary: string;
+  needs_code: boolean;
+  confirm_code: string | null;
+  status: ApprovalStatus;
+  result: Record<string, unknown> | null;
+  created_at: string;
+  expires_at: string;
+  decided_at: string | null;
+};
+export type ReviewVerdict = { approved: boolean | null; issues: string[]; notes: string; steps: string[] };
+export type AgentRun = {
+  id: string;
+  goal: string;
+  status: RunStatus;
+  plan_source: "model" | "fallback" | null;
+  result: string | null;
+  review: Record<string, ReviewVerdict> | null;
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
+  agents: string[];
+};
+export type AgentRunDetail = AgentRun & { steps: AgentStep[]; approvals: Approval[] };
+
+export const agents = {
+  list: () => api<Agent[]>("/api/v1/agents"),
+  runs: (limit = 30) => api<{ items: AgentRun[] }>(`/api/v1/agents/runs${qs({ limit })}`),
+  run: (id: string) => api<AgentRunDetail>(`/api/v1/agents/runs/${id}`),
+  start: (goal: string, modelRef?: string | null) =>
+    api<AgentRun>("/api/v1/agents/runs", {
+      method: "POST",
+      body: JSON.stringify(modelRef ? { goal, model_ref: modelRef } : { goal }),
+    }),
+  cancel: (id: string) => api<AgentRun>(`/api/v1/agents/runs/${id}/cancel`, { method: "POST" }),
+};
+
+export const approvals = {
+  list: (state: "pending" | "all" = "pending") =>
+    api<{ items: Approval[]; pending: number }>(`/api/v1/approvals${qs({ state })}`),
+  approve: (id: string, confirm?: string) =>
+    api<Approval>(`/api/v1/approvals/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify(confirm ? { confirm } : {}),
+    }),
+  reject: (id: string) => api<Approval>(`/api/v1/approvals/${id}/reject`, { method: "POST" }),
 };

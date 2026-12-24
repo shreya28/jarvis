@@ -1,21 +1,26 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { notifications } from "@/lib/api";
+import { approvals, notifications } from "@/lib/api";
 
-type Ctx = { unread: number; refresh: () => Promise<void>; setUnread: (n: number) => void };
+type Ctx = { unread: number; pendingApprovals: number; refresh: () => Promise<void>; setUnread: (n: number) => void };
 const NotificationsContext = createContext<Ctx | null>(null);
 
 const POLL_MS = 30_000;
 
-/** Shares the unread count between the top bar, the sidebar and the notifications page. */
+/** Shares the unread count (and agent approvals waiting) between the top bar, the sidebar and the pages. */
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
+  const [pendingApprovals, setPendingApprovals] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
-      const res = await notifications.list({ unreadOnly: true, limit: 1 });
+      const [res, waiting] = await Promise.all([
+        notifications.list({ unreadOnly: true, limit: 1 }),
+        approvals.list("pending"),
+      ]);
       setUnread(res.unread);
+      setPendingApprovals(waiting.pending);
     } catch {
       // Keep the last known count; the API status panel reports connectivity problems.
     }
@@ -30,7 +35,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id);
   }, [refresh]);
 
-  return <NotificationsContext.Provider value={{ unread, refresh, setUnread }}>{children}</NotificationsContext.Provider>;
+  return <NotificationsContext.Provider value={{ unread, pendingApprovals, refresh, setUnread }}>{children}</NotificationsContext.Provider>;
 }
 
 export function useNotifications(): Ctx {

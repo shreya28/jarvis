@@ -103,11 +103,14 @@ See [ADR 0006](adr/0006-long-term-memory.md).
 - **Duplicates (5.1):** same kind + normalised content under a different subject returns the existing item (`outcome: "duplicate"`).
 - **Backups:** `python -m jarvis.ops.backup create | verify | restore-check | list` (`scripts\backup.ps1` runs create + restore-check). Restore-check loads the dump into a scratch database and compares per-table row counts with the manifest.
 
-## 9. Agents and permission gateway **(planned, Phase 6)**
+## 9. Agents and permission gateway **(built, Phase 6 — see ADR 0007)** {#agents}
 
-- Registry entry: `{name, description, instructions, tools[], max_level, model_hint}`.
-- Permission levels: **L1** read-only, **L2** reversible, **L3** destructive/sensitive (explicit confirmation), **L4** financial or external submission (transaction-specific confirmation, never auto-approved).
-- Approvals are stored (`approvals` table) with the exact action payload hash, so an approval cannot be replayed for a different action.
+- **Registry** (`agents/registry.py`): `AgentSpec{name, title, description, instructions, tools[], max_level, status, note}` for 15 agents. Status says honestly whether its tools work (`live`), work partly (`limited`) or are not built (`planned`).
+- **Permission levels:** **L1** read-only (always allowed), **L2** reversible (allowed when `agents_auto_reversible`, default on), **L3** destructive/sensitive (approval), **L4** financial or external submission (approval plus a typed one-off code; never auto-approved). Tools with no integration yet carry `blocked` and are refused.
+- **Gateway** (`agents/gateway.py`): every agent tool call is authorised (own tools only, level ≤ agent max, not blocked, no sensitive data). `approvals` stores tool, arguments, `args_hash` (SHA-256 of canonical JSON), level, summary, status, expiry (24 h). Execution claims the row atomically (`approved → executing`), re-checks the hash, runs once, records the result. Only the owner approves, via `POST /approvals/{id}/approve|reject`.
+- **Orchestrator** (`agents/orchestrator.py`, LangGraph `StateGraph`): plan (Core agent, JSON, ≤ 6 steps, dependencies on earlier steps only; keyword fallback) → dispatch ready steps in parallel (`Send`) → each step: agent instructions + goal + dependency outputs/handoffs, tools through the gateway, JSON output `{summary, result, handoff}`, 3 retries with backoff, Core agent takeover → review (QA, never the author) → summary. State is in `agent_runs`, `agent_steps`, `approvals`; a run paused for approval resumes when the owner decides.
+- **API:** `GET /agents`, `POST/GET /agents/runs`, `GET /agents/runs/{id}`, `POST /agents/runs/{id}/cancel`, `GET /approvals?state=pending|all`. Runs are rate-limited (10/min, 3 active).
+- **Notifications:** an approval request and a finished run each raise a notification linking to `/agents?run=<id>`.
 
 ## 10. Reliability **(planned, Phase 7)**
 
