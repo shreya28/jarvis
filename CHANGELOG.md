@@ -2,6 +2,21 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.5.0] — 2026-12-24
+
+### Added — Phase 5 (long-term memory)
+- Memory tables: versioned memory items with pgvector embeddings and full-text search, versioned procedures, and `memory_refs` on messages. See ADR 0006.
+- Local embeddings through Ollama (`nomic-embed-text:v1.5`); memory keeps working with keyword search when the model is unavailable, and `reindex` catches up.
+- Hybrid recall in every reply (pinned + relevant + last turn's), shown in the chat as “Used N memories”; read-only `search_memory` tool.
+- Background learning from the owner's own messages, with a sensitive-data filter (passwords, PINs, OTPs, card/bank/ID numbers, keys) applied to every way a memory can be saved.
+- Memory API: items (list/search/add/edit/pin/delete with history), stats, reindex, past-conversation search, working memory, procedures, encrypted export/import, forget-all with typed confirmation.
+- Web: Memory page (memories, procedures, past conversations, controls & backup) and settings to turn memory use and learning on or off.
+- Database backups: `python -m jarvis.ops.backup` and `scripts\backup.ps1` (dump, checksum manifest, optional encryption, second copy, restore check into a scratch database, retention).
+- Synthetic recall benchmark (`python -m jarvis.modules.memory.benchmark`).
+
+### Changed
+- Scripted E2E model server can “learn” and answer from memory; E2E and CI use offline test embeddings (`JARVIS_EMBED_FAKE`, refused outside `JARVIS_ENV=test`).
+
 ## [0.4.0] — 2026-12-23
 
 ### Added — Phase 4 (voice)

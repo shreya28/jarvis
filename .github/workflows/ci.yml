@@ -102,6 +102,7 @@ jobs:
       JARVIS_REDIS_URL: redis://127.0.0.1:6379/0
       OLLAMA_BASE_URL: http://127.0.0.1:11500  # scripted test-only model server, see apps/api/tests/e2e_fake_model_server.py
       JARVIS_VOICE_FAKE: "true"  # scripted test-only voice engines (refused outside JARVIS_ENV=test)
+      JARVIS_EMBED_FAKE: "true"  # offline hash embeddings for memory search (test-only)
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4

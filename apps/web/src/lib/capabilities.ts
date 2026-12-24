@@ -11,7 +11,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "Command centre & notifications", phase: 2, status: "live" },
   { name: "Conversation (local + cloud models)", phase: 3, status: "live" },
   { name: "Voice", phase: 4, status: "live" },
-  { name: "Long-term memory", phase: 5, status: "planned" },
+  { name: "Long-term memory", phase: 5, status: "live" },
   { name: "Agents", phase: 6, status: "planned" },
   { name: "Gmail", phase: 11, status: "planned" },
   { name: "GitHub", phase: 12, status: "planned" },

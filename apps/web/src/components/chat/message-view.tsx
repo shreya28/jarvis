@@ -1,17 +1,52 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { AlertTriangle, Check, Copy, RotateCcw, Shuffle, Wrench } from "lucide-react";
+import { AlertTriangle, Brain, Check, ChevronDown, Copy, RotateCcw, Shuffle, Wrench } from "lucide-react";
 import { Markdown } from "@/components/chat/markdown";
 import { Badge } from "@/components/ui";
-import { formatModel, type ChatMessage } from "@/lib/chat";
+import { formatModel, type ChatMessage, type MemoryRef } from "@/lib/chat";
 import { cn } from "@/lib/cn";
 
 const TOOL_LABELS: Record<string, string> = {
   get_current_time: "Checked the time",
   get_recent_activity: "Looked at recent activity",
   get_unread_notifications: "Checked notifications",
+  search_memory: "Searched memory",
 };
+
+/** Which memories JARVIS was given for a reply, so the owner can always see what it used. */
+export function MemoryRefs({ refs }: { refs: MemoryRef[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="text-xs">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-muted hover:border-border-strong hover:text-ink-2"
+      >
+        <Brain className="size-3" aria-hidden />
+        Used {refs.length} {refs.length === 1 ? "memory" : "memories"}
+        <ChevronDown className={cn("size-3 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <ul className="mt-2 flex flex-col gap-1 border-l border-border pl-3">
+          {refs.map((r) => (
+            <li key={r.id} className="text-ink-2">
+              <span className="font-medium text-ink">{r.subject}</span>: {r.content}
+            </li>
+          ))}
+          <li>
+            <Link href="/memory" className="text-accent hover:underline">
+              Manage memories
+            </Link>
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export function toolLabel(name: string): string {
   return TOOL_LABELS[name] ?? name.replace(/_/g, " ");
@@ -66,6 +101,7 @@ export function MessageView({ m, onRetry }: { m: ChatMessage; onRetry?: () => vo
           {formatModel(m.fallback_from)} was unavailable, so another model answered.
         </p>
       )}
+      {m.memory_refs && m.memory_refs.length > 0 && <MemoryRefs refs={m.memory_refs} />}
       {m.tool_trace.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {m.tool_trace.map((t) => (

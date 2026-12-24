@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUp, Loader2, MessageSquarePlus, Mic, Pencil, Search, Square, Trash2, VolumeX, Wrench } from "lucide-react";
-import { MessageView, toolLabel } from "@/components/chat/message-view";
+import { MemoryRefs, MessageView, toolLabel } from "@/components/chat/message-view";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { Markdown } from "@/components/chat/markdown";
 import { JarvisOrb, ORB_LABELS, type OrbState } from "@/components/orb/jarvis-orb";
@@ -17,6 +17,7 @@ import {
   streamReply,
   type ChatMessage,
   type Conversation,
+  type MemoryRef,
   type ProviderStatus,
 } from "@/lib/chat";
 import { cn } from "@/lib/cn";
@@ -32,6 +33,7 @@ type Live = {
   model: string | null;
   tools: { id: string; name: string; state: "running" | "ok" | "error" }[];
   fallback: string | null;
+  memories: MemoryRef[];
 };
 
 function useProviders() {
@@ -218,7 +220,7 @@ export function ChatWorkspace() {
       setMessages((m) => [...(m ?? []), optimistic]);
       setDraft("");
       stickRef.current = true;
-      setLive({ text: "", model: null, tools: [], fallback: null });
+      setLive({ text: "", model: null, tools: [], fallback: null, memories: [] });
       setOrb("processing");
       const controller = new AbortController();
       abortRef.current = controller;
@@ -239,6 +241,9 @@ export function ChatWorkspace() {
               case "fallback":
                 setLive((l) => (l ? { ...l, model: ev.data.to, fallback: ev.data.from } : l));
                 break;
+              case "memory":
+                setLive((l) => (l ? { ...l, memories: ev.data.items } : l));
+                break;
               case "delta":
                 setOrb("speaking");
                 setLive((l) => (l ? { ...l, text: l.text + ev.data.text } : l));
@@ -257,13 +262,16 @@ export function ChatWorkspace() {
                 setLive(null);
                 setOrb(ev.event === "done" ? "completed" : "error");
                 setAnnounce(ev.event === "done" ? "Reply ready." : "The reply failed.");
-                const say = vox.prefs.speak_replies;
-                if (ev.event === "done" && (say === "always" || (say === "voice" && opts.spoken))) {
-                  setOrb("speaking");
-                  vox
-                    .speak(ev.data.message.content)
-                    .catch(() => setVoiceError("The reply could not be spoken. Check Settings → Voice."))
-                    .finally(() => setOrb((o) => (o === "speaking" ? "completed" : o)));
+                if (ev.event === "done") {
+                  const reply = ev.data.message.content;
+                  void vox.ensurePrefs().then(({ speak_replies: say }) => {
+                    if (say !== "always" && !(say === "voice" && opts.spoken)) return;
+                    setOrb("speaking");
+                    vox
+                      .speak(reply)
+                      .catch(() => setVoiceError("The reply could not be spoken. Check Settings → Voice."))
+                      .finally(() => setOrb((o) => (o === "speaking" ? "completed" : o)));
+                  });
                 }
                 break;
               }
@@ -342,7 +350,7 @@ export function ChatWorkspace() {
         return;
       }
       setAnnounce(`Heard: ${said}`);
-      if (vox.prefs.voice_auto_send) {
+      if ((await vox.ensurePrefs()).voice_auto_send) {
         void send(said, { spoken: true });
       } else {
         setOrb("idle");
@@ -354,7 +362,7 @@ export function ChatWorkspace() {
       setOrb("error");
       setVoiceError(e instanceof ApiError ? e.message : "Transcription failed.");
     }
-  }, [setCapture, send, vox.prefs.voice_auto_send]);
+  }, [setCapture, send, vox]);
 
   const cancelRecording = useCallback(() => {
     recordingRef.current?.cancel();
@@ -627,6 +635,7 @@ export function ChatWorkspace() {
                 {live.fallback && (
                   <p className="text-xs text-warning">{formatModel(live.fallback)} was unavailable; trying the next model.</p>
                 )}
+                {live.memories.length > 0 && <MemoryRefs refs={live.memories} />}
                 {live.tools.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {live.tools.map((t) => (

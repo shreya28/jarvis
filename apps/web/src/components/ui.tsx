@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -250,6 +250,60 @@ export function Segmented<T extends string>({
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Modal confirmation for destructive actions. Focus starts on Cancel; Escape cancels. */
+export function ConfirmDialog({
+  title,
+  children,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+  busy,
+  confirmDisabled,
+}: {
+  title: string;
+  children: ReactNode;
+  confirmLabel: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+  busy?: boolean;
+  confirmDisabled?: boolean;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  useEffect(() => {
+    cancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 px-4">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-t`}
+        aria-describedby={`${id}-d`}
+        className="w-full max-w-md rounded-[var(--radius-lg)] border border-border-strong bg-surface p-6 shadow-2xl"
+      >
+        <h2 id={`${id}-t`} className="text-lg font-semibold text-ink">
+          {title}
+        </h2>
+        <div id={`${id}-d`} className="mt-2 text-sm text-ink-2">
+          {children}
+        </div>
+        <div className="mt-6 flex justify-end gap-2">
+          <Button ref={cancelRef} variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={onConfirm} loading={busy} disabled={confirmDisabled}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

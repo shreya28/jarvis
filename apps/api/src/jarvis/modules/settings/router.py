@@ -42,6 +42,9 @@ class SettingsData(BaseModel):
     speak_replies: Literal["voice", "always", "never"] = "voice"
     voice_auto_send: bool = True
     wake_word_enabled: bool = False
+    # Memory (Phase 5).
+    use_memory: bool = True  # give relevant memories to the model
+    learn_from_conversations: bool = True  # extract new memories from what the owner says
 
     @field_validator("fallback_models")
     @classmethod
@@ -67,6 +70,8 @@ class SettingsPatch(BaseModel):
     speak_replies: Literal["voice", "always", "never"] | None = None
     voice_auto_send: bool | None = None
     wake_word_enabled: bool | None = None
+    use_memory: bool | None = None
+    learn_from_conversations: bool | None = None
 
 
 async def load(session: SessionDep, user: CurrentUser) -> SettingsData:

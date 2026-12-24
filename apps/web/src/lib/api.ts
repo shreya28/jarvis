@@ -212,6 +212,8 @@ export type UserSettings = {
   speak_replies: "voice" | "always" | "never";
   voice_auto_send: boolean;
   wake_word_enabled: boolean;
+  use_memory: boolean;
+  learn_from_conversations: boolean;
 };
 
 export type SessionInfo = {
@@ -257,5 +259,121 @@ export const sessions = {
     } finally {
       setAccessToken(null);
     }
+  },
+};
+
+// ---------------------------------------------------------------------------------------- memory
+
+export type MemoryKind = "fact" | "preference" | "person" | "project" | "event" | "other";
+export const MEMORY_KINDS: MemoryKind[] = ["fact", "preference", "person", "project", "event", "other"];
+
+export type MemoryItem = {
+  id: string;
+  kind: MemoryKind;
+  subject: string;
+  content: string;
+  importance: number;
+  pinned: boolean;
+  source: "manual" | "conversation" | "import";
+  source_conversation_id: string | null;
+  source_message_id: string | null;
+  version: number;
+  use_count: number;
+  last_used_at: string | null;
+  created_at: string;
+  updated_at: string;
+  embedded: boolean;
+  score: number | null;
+  reasons: string[];
+};
+export type MemoryVersion = {
+  version: number;
+  subject: string;
+  content: string;
+  reason: string;
+  source: string;
+  source_message_id: string | null;
+  created_at: string;
+};
+export type MemoryDetail = MemoryItem & { versions: MemoryVersion[] };
+export type MemoryList = { items: MemoryItem[]; total: number };
+export type MemoryStats = {
+  total: number;
+  by_kind: Record<MemoryKind, number>;
+  by_source: Record<string, number>;
+  embedded: number;
+  pending_embeddings: number;
+  embed_model: string;
+  procedures: number;
+};
+export type Episode = {
+  message_id: string;
+  conversation_id: string;
+  conversation_title: string;
+  role: string;
+  snippet: string;
+  created_at: string;
+};
+export type Procedure = {
+  id: string;
+  name: string;
+  description: string;
+  steps: string[];
+  version: number;
+  created_at: string;
+  updated_at: string;
+};
+export type ProcedureDetail = Procedure & {
+  versions: { version: number; name: string; description: string; steps: string[]; created_at: string }[];
+};
+export type ProcedureInput = { name: string; description: string; steps: string[] };
+export type ImportResult = { created: number; updated: number; unchanged: number; skipped: number; procedures: number };
+export const FORGET_ALL_PHRASE = "DELETE ALL MEMORIES";
+
+const M = "/api/v1/memory";
+
+async function bytesToBase64(buf: ArrayBuffer): Promise<string> {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+export const memory = {
+  list: (opts: { q?: string; kind?: MemoryKind | null; pinned?: boolean | null; limit?: number } = {}) =>
+    api<MemoryList>(`${M}/items${qs({ q: opts.q, kind: opts.kind, pinned: opts.pinned, limit: opts.limit })}`),
+  get: (id: string) => api<MemoryDetail>(`${M}/items/${encodeURIComponent(id)}`),
+  create: (body: { kind: MemoryKind; subject: string; content: string; importance?: number; pinned?: boolean }) =>
+    api<MemoryItem>(`${M}/items`, { method: "POST", body: JSON.stringify(body) }),
+  update: (id: string, body: Partial<Pick<MemoryItem, "subject" | "content" | "importance" | "pinned">>) =>
+    api<MemoryItem>(`${M}/items/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  remove: (id: string) => api<void>(`${M}/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  stats: () => api<MemoryStats>(`${M}/stats`),
+  reindex: () => api<{ embedded: number }>(`${M}/reindex`, { method: "POST" }),
+  episodes: (q: string) => api<Episode[]>(`${M}/episodes${qs({ q, limit: 30 })}`),
+  forgetAll: () =>
+    api<{ memories: number; procedures: number }>(`${M}/forget-all`, {
+      method: "POST",
+      body: JSON.stringify({ confirm: FORGET_ALL_PHRASE }),
+    }),
+  procedures: () => api<Procedure[]>(`${M}/procedures`),
+  procedure: (id: string) => api<ProcedureDetail>(`${M}/procedures/${encodeURIComponent(id)}`),
+  createProcedure: (body: ProcedureInput) =>
+    api<Procedure>(`${M}/procedures`, { method: "POST", body: JSON.stringify(body) }),
+  updateProcedure: (id: string, body: ProcedureInput) =>
+    api<Procedure>(`${M}/procedures/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(body) }),
+  removeProcedure: (id: string) => api<void>(`${M}/procedures/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** Returns the encrypted file and its suggested name. The passphrase never leaves this request. */
+  async exportFile(passphrase: string): Promise<{ blob: Blob; filename: string }> {
+    const init = { method: "POST", body: JSON.stringify({ passphrase }) };
+    let res = await raw(`${M}/export`, init);
+    if (res.status === 401 && (await refreshSession())) res = await raw(`${M}/export`, init);
+    if (!res.ok) throw new ApiError(await toProblem(res));
+    const match = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "");
+    return { blob: await res.blob(), filename: match?.[1] ?? "jarvis-memory.jmem" };
+  },
+  async importFile(file: Blob, passphrase: string): Promise<ImportResult> {
+    const data = await bytesToBase64(await file.arrayBuffer());
+    return api<ImportResult>(`${M}/import`, { method: "POST", body: JSON.stringify({ passphrase, data }) });
   },
 };

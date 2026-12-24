@@ -14,6 +14,7 @@ Replies:
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -69,9 +70,25 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(f"data: {json.dumps(obj)}\n\n".encode())
             self.wfile.flush()
 
+        system = next((m.get("content", "") for m in messages if m.get("role") == "system"), "") or ""
+
         try:
             lowered = user_text.lower()
-            if "what time is it" in lowered and last.get("role") != "tool":
+            if system.startswith("You extract durable facts"):
+                # Memory extraction: "I live in X" becomes a fact; anything else teaches nothing.
+                found = re.search(r"\bi live in ([A-Za-z ]+)", user_text, re.IGNORECASE)
+                memories = []
+                if found:
+                    city = found.group(1).strip()
+                    memories = [{"kind": "fact", "subject": "home city", "content": f"Lives in {city}."}]
+                send(chunk({"content": json.dumps({"memories": memories})}))
+                send(chunk({}, "stop"))
+            elif "where do i live" in lowered:
+                # Answer only from what the API put in the system prompt as memory.
+                known = re.search(r"\(fact\) home city: (.+)", system)
+                send(chunk({"content": f"You told me: {known.group(1)}" if known else "I don't know yet."}))
+                send(chunk({}, "stop"))
+            elif "what time is it" in lowered and last.get("role") != "tool":
                 send(
                     chunk(
                         {

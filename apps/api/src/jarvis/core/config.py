@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -90,6 +90,11 @@ class Settings(BaseSettings):
     voice_idle_unload_seconds: int = Field(
         default=300, ge=30, le=86_400, alias="JARVIS_VOICE_IDLE_UNLOAD_SECONDS"
     )
+    # ---- Memory (Phase 5). Embeddings come from the local Ollama server. ----
+    embed_model: str = Field(default="nomic-embed-text:v1.5", alias="JARVIS_EMBED_MODEL")
+    embed_timeout_seconds: float = Field(default=20, ge=1, le=120, alias="JARVIS_EMBED_TIMEOUT_SECONDS")
+    # TEST ONLY: deterministic hash "embeddings" for automated tests. Refused outside JARVIS_ENV=test.
+    embed_fake: bool = Field(default=False, alias="JARVIS_EMBED_FAKE")
     # TEST ONLY: scripted voice engines for automated tests. Refused outside JARVIS_ENV=test.
     voice_fake: bool = Field(default=False, alias="JARVIS_VOICE_FAKE")
 
@@ -128,6 +133,8 @@ class Settings(BaseSettings):
             raise ValueError("JARVIS_SECRET_KEY must be at least 32 characters")
         if self.voice_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_VOICE_FAKE is for automated tests only (needs JARVIS_ENV=test)")
+        if self.embed_fake and self.env is not Environment.TEST:
+            raise ValueError("JARVIS_EMBED_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.env is Environment.PRODUCTION:
             if "*" in self.cors_origins:
                 raise ValueError("Wildcard CORS origin is not allowed in production")

@@ -25,6 +25,10 @@
 | Voice (API) | scripted test-only engines (`JARVIS_VOICE_FAKE`, refused outside `JARVIS_ENV=test`), Starlette WebSocket client | transcribe/speak limits and errors, wake-word socket auth, origin and frame limits | Phase 4+ (live) |
 | Voice (browser) | Chromium fake microphone + scripted engines | push-to-talk, auto-send off, too-short tap, Esc cancel, wake word, mic indicator and mute | Phase 4+ (live) |
 | Live voice | `pytest -m live` against downloaded models | Piper → Whisper round trip and wake-word detection; skipped when models are missing | Phase 4+ (live) |
+| Memory (API) | offline hash embedder (`JARVIS_EMBED_FAKE`), scripted model provider | versioning, sensitive-data filter, hybrid search, reindex, procedures, export/import tamper checks, recall in replies, learning (owner's words only), `search_memory` tool | Phase 5+ (live) |
+| Memory benchmark | `python -m jarvis.modules.memory.benchmark` (real embeddings); offline variant in pytest | recall@1/@3 per search mode on 25 synthetic memories and 20 queries; updated facts never come back stale | Phase 5+ (live) |
+| Memory (browser) | scripted model server that learns "I live in X" | add/edit/history/pin/delete, refused PIN, learning then recall with "Used 1 memory", past-conversation search, procedures, encrypted export → forget all → import | Phase 5+ (live) |
+| Backups | `pytest -m live` with the Postgres container | dump, manifest, second copy, damage detection, encrypted backup, retention, restore into a scratch database with matching row counts | Phase 5+ (live) |
 | Mobile | Jest + React Native Testing Library | Phase 17 |
 | Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
 | Recovery & fault injection | pytest scenarios with container stop/kill | Phase 7+ |

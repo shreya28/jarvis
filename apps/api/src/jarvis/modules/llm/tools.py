@@ -27,6 +27,7 @@ class ToolContext:
     session: AsyncSession
     user_id: uuid.UUID
     timezone: str
+    embedder: Any = None  # memory.embeddings.Embedder; None means full-text memory search only
 
 
 ToolFn = Callable[[ToolContext, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -90,6 +91,40 @@ async def _unread_notifications(ctx: ToolContext, args: dict[str, Any]) -> dict[
     }
 
 
+async def _search_memory(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.memory.service import search_episodes, search_memories  # avoid an import cycle
+
+    query = str(args.get("query") or "").strip()[:300]
+    if not query:
+        return {"error": "query is required"}
+    hits = await search_memories(ctx.session, ctx.embedder, ctx.user_id, query, limit=6)
+    episodes = (
+        await search_episodes(ctx.session, ctx.user_id, query, limit=4)
+        if args.get("include_conversations")
+        else []
+    )
+    return {
+        "memories": [
+            {
+                "kind": h.item.kind,
+                "subject": h.item.subject,
+                "content": h.item.content,
+                "updated": h.item.updated_at.date().isoformat(),
+            }
+            for h in hits
+        ],
+        "conversation_excerpts": [
+            {
+                "conversation": e.conversation_title,
+                "role": e.role,
+                "excerpt": e.snippet,
+                "date": e.created_at.date().isoformat(),
+            }
+            for e in episodes
+        ],
+    }
+
+
 TOOLS: dict[str, Tool] = {
     t.name: t
     for t in (
@@ -109,6 +144,21 @@ TOOLS: dict[str, Tool] = {
             {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 25}}},
             1,
             _recent_activity,
+        ),
+        Tool(
+            "search_memory",
+            "Search what you remember about the owner (long-term memory), and optionally past conversations. "
+            "Use it when the owner refers to something they told you before. Read-only.",
+            {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "What to look for, in a few words"},
+                    "include_conversations": {"type": "boolean", "description": "Also search past messages"},
+                },
+                "required": ["query"],
+            },
+            1,
+            _search_memory,
         ),
         Tool(
             "get_unread_notifications",

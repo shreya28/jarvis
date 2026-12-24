@@ -37,6 +37,8 @@ $env:XAI_API_KEY = ""
 $env:JARVIS_DEFAULT_MODEL = ""
 # Scripted voice engines (test-only; the API refuses this outside JARVIS_ENV=test).
 $env:JARVIS_VOICE_FAKE = "true"
+# Offline hash embeddings for memory search (test-only, refused outside JARVIS_ENV=test).
+$env:JARVIS_EMBED_FAKE = "true"
 # Native tools (Alembic, Node) write info and warnings to stderr. From here on, failures are
 # detected by exit code, so PowerShell must not treat stderr lines as terminating errors.
 $ErrorActionPreference = "Continue"
@@ -78,7 +80,7 @@ finally {
     # stopping only the launcher would leave the web server running on 3040 with a stale build).
     foreach ($p in $started) { if ($p -and -not $p.HasExited) { taskkill /PID $p.Id /T /F 2>$null | Out-Null } }
     Remove-Item Env:E2E_PASSWORD -ErrorAction SilentlyContinue
-    foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL", "JARVIS_VOICE_FAKE") {
+    foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL", "JARVIS_VOICE_FAKE", "JARVIS_EMBED_FAKE") {
         Remove-Item "Env:$v" -ErrorAction SilentlyContinue
     }
 }

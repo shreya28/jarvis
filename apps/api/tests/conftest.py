@@ -49,6 +49,8 @@ def _test_settings(**overrides: object) -> Settings:
         # Voice engines look in an empty folder, so tests never load real speech models.
         "voice_model_dir": API_ROOT / ".no-voice-models",
         "voice_fake": False,
+        # Memory: deterministic offline embeddings, so tests never need the embedding model.
+        "embed_fake": True,
         **overrides,
     }
     return base.model_copy(update=data)

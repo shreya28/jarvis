@@ -13,8 +13,12 @@ export type ChatMessage = {
   latency_ms: number | null;
   tool_trace: { id: string; name: string; arguments: string; ok: boolean }[];
   fallback_from: string | null;
+  /** Memories given to the model for this reply. */
+  memory_refs?: MemoryRef[];
   created_at: string;
 };
+
+export type MemoryRef = { id: string; kind: string; subject: string; content: string };
 
 export type Conversation = {
   id: string;
@@ -69,6 +73,7 @@ export type StreamEvent =
   | { event: "meta"; data: { conversation_id: string; user_message_id: string; assistant_message_id: string; title: string; model_chain: string[] } }
   | { event: "model"; data: { model_ref: string } }
   | { event: "fallback"; data: { from: string; to: string; reason: string } }
+  | { event: "memory"; data: { items: MemoryRef[] } }
   | { event: "delta"; data: { text: string } }
   | { event: "tool"; data: { id: string; name: string; state: "running" | "ok" | "error" } }
   | { event: "done"; data: { message: ChatMessage } }

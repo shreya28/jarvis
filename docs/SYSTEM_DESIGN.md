@@ -82,19 +82,23 @@ flowchart LR
 - Transport: push-to-talk uploads the finished recording (`POST /api/v1/voice/transcribe`); spoken replies are WAV (`POST /api/v1/voice/speak`); the wake word streams 16 kHz PCM over WebSocket `/api/v1/voice/wake` (token sent as the first message, never in the URL).
 - Privacy: audio is processed in memory and discarded; the UI shows a persistent indicator while the microphone is open; hard mute stops capture at the source.
 
-## 8. Memory **(planned, Phase 5)** {#memory}
+## 8. Memory **(built, Phase 5)** {#memory}
+
+See [ADR 0006](adr/0006-long-term-memory.md).
 
 | Layer | Store | Lifetime |
 |---|---|---|
-| Working | Redis hash per conversation | hours |
-| Episodic | `conversations`, `messages`, `events` | permanent |
-| Semantic | `memory_items` + `memory_versions` + `memory_embeddings` (pgvector) + `tsvector` | permanent, versioned |
-| Procedural | `procedures` (named workflows, agent recipes) | permanent, versioned |
-| Archival | encrypted, checksummed bundles in object storage | permanent |
+| Working | Redis hash `jarvis:wm:<conversation>`: memories recalled last turn, turn count | 6 hours |
+| Episodic | `messages` with a GIN full-text index; `GET /memory/episodes` | permanent |
+| Semantic | `memory_items` (unique kind + subject) + `memory_versions` + `memory_embeddings` (pgvector 768, HNSW) + generated `tsvector` | permanent, versioned |
+| Procedural | `procedures` + `procedure_versions` (named step lists) | permanent, versioned |
+| Archival | encrypted `.jmem` exports (AES-256-GCM, scrypt, SHA-256 manifest) and checked `pg_dump` backups | owner-managed |
 
-- Extraction pipeline: message → extractor (LLM with structured output) → candidate facts → dedupe (embedding similarity + exact key) → contradiction check → new version or new item. Every item keeps `source_message_id`.
-- Retrieval: hybrid (BM25-style `ts_rank` + vector cosine + recency + entity match), re-ranked; each result carries its source reference.
-- Backups: nightly `pg_dump` + archive bundle, SHA-256 manifest, 3-2-1 (local disk, second local drive/external, off-site copy chosen by the owner). Restore is tested automatically.
+- **Recall for a reply:** pinned memories, then hybrid search on the owner's message, then last turn's recalls (continuity), at most 8, added to the system prompt; the ids are saved on the reply (`messages.memory_refs`) and streamed as an SSE `memory` event. The model can also call the read-only `search_memory` tool.
+- **Hybrid search:** full text (any meaningful word) + vector similarity relative to the best hit + recency + importance + pin. Vector-only hits count only when the best similarity reaches 0.60 and the hit is within 0.05 of it (tuned on the benchmark).
+- **Learning:** after a completed reply, a background task sends only the owner's message to the chat model with a strict JSON prompt, validates the candidates, drops sensitive ones, and saves them (same kind + subject → new version). Source message and conversation are recorded.
+- **Embeddings:** Ollama `nomic-embed-text:v1.5`; missing or outdated embeddings (by model and item version) are filled by `POST /memory/reindex` or the next save.
+- **Backups:** `python -m jarvis.ops.backup create | verify | restore-check | list` (`scripts\backup.ps1` runs create + restore-check). Restore-check loads the dump into a scratch database and compares per-table row counts with the manifest.
 
 ## 9. Agents and permission gateway **(planned, Phase 6)**
 

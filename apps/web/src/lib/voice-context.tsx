@@ -17,6 +17,8 @@ const DEFAULT_PREFS: VoicePrefs = { speak_replies: "voice", voice_auto_send: tru
 
 type VoiceContextValue = {
   prefs: VoicePrefs;
+  /** The owner's saved preferences, loading (or retrying) them first if needed. Use before acting on them. */
+  ensurePrefs: () => Promise<VoicePrefs>;
   setPrefs: (changes: Partial<VoicePrefs>) => void;
   captures: ReadonlySet<Capture>;
   setCapture: (c: Capture, on: boolean) => void;
@@ -49,20 +51,37 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const muteSubs = useRef(new Set<() => void>());
   const pendingWake = useRef(false);
 
-  useEffect(() => {
-    settings
-      .get()
-      .then((s) =>
-        setPrefsState({
-          speak_replies: s.speak_replies,
-          voice_auto_send: s.voice_auto_send,
-          wake_word_enabled: s.wake_word_enabled,
-        }),
-      )
-      .catch(() => undefined);
+  // Defaults apply only until the saved preferences arrive. Anything that acts on them (auto-send, reading
+  // aloud) awaits ensurePrefs(), so a quick first tap, or a failed first load, never uses the defaults.
+  const prefsRef = useRef<VoicePrefs>(DEFAULT_PREFS);
+  const loadRef = useRef<Promise<void> | null>(null);
+  const ensurePrefs = useCallback(async (): Promise<VoicePrefs> => {
+    if (!loadRef.current) {
+      loadRef.current = settings
+        .get()
+        .then((s) => {
+          const loaded = {
+            speak_replies: s.speak_replies,
+            voice_auto_send: s.voice_auto_send,
+            wake_word_enabled: s.wake_word_enabled,
+          };
+          prefsRef.current = loaded;
+          setPrefsState(loaded);
+        })
+        .catch(() => {
+          loadRef.current = null; // try again next time
+        });
+    }
+    await loadRef.current;
+    return prefsRef.current;
   }, []);
 
+  useEffect(() => {
+    void ensurePrefs();
+  }, [ensurePrefs]);
+
   const setPrefs = useCallback((changes: Partial<VoicePrefs>) => {
+    prefsRef.current = { ...prefsRef.current, ...changes };
     setPrefsState((p) => ({ ...p, ...changes }));
     if ("wake_word_enabled" in changes) {
       setPaused(false);
@@ -171,6 +190,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<VoiceContextValue>(
     () => ({
       prefs,
+      ensurePrefs,
       setPrefs,
       captures,
       setCapture,
@@ -183,7 +203,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       onWake,
       onMute,
     }),
-    [prefs, setPrefs, captures, setCapture, speaking, speak, stopSpeaking, wake, muteAll, resumeWake, onWake, onMute],
+    [prefs, ensurePrefs, setPrefs, captures, setCapture, speaking, speak, stopSpeaking, wake, muteAll, resumeWake, onWake, onMute],
   );
   return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
 }

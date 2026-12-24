@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -28,6 +29,8 @@ from jarvis.modules.llm import engine
 from jarvis.modules.llm.providers import parse_model_ref
 from jarvis.modules.llm.router import cached_ollama_chat_models as ollama_chat_models
 from jarvis.modules.llm.tools import ToolContext
+from jarvis.modules.memory import service as memory
+from jarvis.modules.memory.extract import extract_and_save
 from jarvis.modules.settings.models import UserSettings
 from jarvis.modules.settings.router import SettingsData
 
@@ -67,6 +70,7 @@ class MessageOut(BaseModel):
     latency_ms: int | None
     tool_trace: list[dict[str, Any]]
     fallback_from: str | None
+    memory_refs: list[dict[str, Any]] = []
     created_at: datetime
 
     @field_validator("cost_usd", mode="before")
@@ -224,6 +228,15 @@ def _system_prompt(prefs: SettingsData, owner_name: str) -> str:
     )
 
 
+def _finished(background: set[asyncio.Task[Any]]) -> Any:
+    def done(task: asyncio.Task[Any]) -> None:
+        background.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            log.error("memory_extract_crashed", error=repr(task.exception()))
+
+    return done
+
+
 def _sse(event: str, data: dict[str, Any]) -> bytes:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n".encode()
 
@@ -276,6 +289,11 @@ async def send_message(
     user_id = user.id
     convo_id = convo.id
     assistant_id = uuid.uuid4()
+    embedder = request.app.state.embedder
+    redis = request.app.state.redis
+    background: set[asyncio.Task[Any]] = request.app.state.background_tasks
+    user_text = body.content
+    user_msg_id = user_msg.id
 
     async def stream() -> AsyncIterator[bytes]:
         yield _sse(
@@ -288,7 +306,26 @@ async def send_message(
                 "model_chain": chain,
             },
         )
-        state: dict[str, Any] = {"fallback_from": None, "final": None, "partial": [], "model": None}
+        state: dict[str, Any] = {
+            "fallback_from": None,
+            "final": None,
+            "partial": [],
+            "model": None,
+            "memory_refs": [],
+        }
+        if prefs.use_memory:
+            try:
+                async with db.sessionmaker() as ms:
+                    recalled = await memory.recall_for_reply(
+                        ms, embedder, redis, user_id=user_id, conversation_id=convo_id, message=user_text
+                    )
+                    messages[0]["content"] += memory.memory_prompt(recalled)
+                    state["memory_refs"] = memory.memory_refs(recalled)
+                    await ms.commit()
+            except Exception:  # memory must never stop a reply
+                log.exception("memory_recall_failed")
+            if state["memory_refs"]:
+                yield _sse("memory", {"items": state["memory_refs"]})
 
         async def persist() -> MessageOut:
             final = state["final"]
@@ -307,6 +344,7 @@ async def send_message(
                         latency_ms=final.latency_ms,
                         tool_trace=final.tool_trace,
                         fallback_from=state["fallback_from"],
+                        memory_refs=state["memory_refs"],
                     )
                 else:
                     failed = final or engine.Failed(
@@ -323,6 +361,7 @@ async def send_message(
                         latency_ms=failed.latency_ms or None,
                         tool_trace=failed.tool_trace,
                         fallback_from=state["fallback_from"],
+                        memory_refs=state["memory_refs"],
                     )
                 s.add(msg)
                 await s.execute(
@@ -335,7 +374,9 @@ async def send_message(
         saved: MessageOut | None = None
         try:
             async with db.sessionmaker() as tool_session:
-                ctx = ToolContext(session=tool_session, user_id=user_id, timezone=prefs.timezone)
+                ctx = ToolContext(
+                    session=tool_session, user_id=user_id, timezone=prefs.timezone, embedder=embedder
+                )
                 try:
                     async for ev in engine.run_turn(
                         settings=settings,
@@ -380,6 +421,23 @@ async def send_message(
                 saved = await persist()
         if saved is None:  # pragma: no cover - persist() always returns or raises
             return
+        if prefs.learn_from_conversations and saved.status == "complete":
+            task = asyncio.create_task(
+                extract_and_save(
+                    settings=settings,
+                    db=db,
+                    embedder=embedder,
+                    user_id=user_id,
+                    conversation_id=convo_id,
+                    message_id=user_msg_id,
+                    text=user_text,
+                    model_chain=chain,
+                    client_factory=client_factory,
+                ),
+                name=f"memory-extract-{assistant_id}",
+            )
+            background.add(task)
+            task.add_done_callback(_finished(background))
         out = saved.model_dump(mode="json")
         yield _sse("done" if out["status"] == "complete" else "error", {"message": out})
 

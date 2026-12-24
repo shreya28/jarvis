@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -19,6 +20,8 @@ from jarvis.modules.auth.router import router as auth_router
 from jarvis.modules.conversations.router import router as conversations_router
 from jarvis.modules.health.router import router as health_router
 from jarvis.modules.llm.router import router as llm_router
+from jarvis.modules.memory.embeddings import make_embedder
+from jarvis.modules.memory.router import router as memory_router
 from jarvis.modules.notifications.router import router as notifications_router
 from jarvis.modules.settings.router import router as settings_router
 from jarvis.modules.system.router import router as system_router
@@ -40,11 +43,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.redis = create_redis(settings.redis_url.get_secret_value())
         app.state.rate_limiter = RateLimiter(app.state.redis)
         app.state.voice = VoiceService.from_settings(settings)
+        app.state.embedder = make_embedder(settings)
+        app.state.background_tasks = set()
         app.state.voice.start()
         log.info("startup", version=__version__, env=settings.env.value)
         try:
             yield
         finally:
+            pending = list(app.state.background_tasks)
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
             await app.state.voice.stop()
             await app.state.redis.aclose()
             await app.state.db.dispose()
@@ -78,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(llm_router)
     v1.include_router(conversations_router)
     v1.include_router(voice_router)
+    v1.include_router(memory_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app
