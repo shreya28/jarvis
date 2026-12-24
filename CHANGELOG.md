@@ -2,6 +2,23 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.7.0] — 2026-12-24
+
+### Added — Phase 7 (reliability)
+- Durable agent runs: the worker driving a run holds a renewable lease; a sweeper (at startup and every 10 s) resumes runs whose worker crashed, was killed or lost the database, from the last finished step. Runs interrupted more than 3 times are stopped and you are told. See ADR 0008.
+- Changes are never repeated on resume: per-step idempotency for every L2+ tool call; an approved action interrupted mid-run is marked "may or may not have happened" and you are notified (never re-run automatically); decisions whose follow-up never ran are settled.
+- Circuit breaker per model provider: paused after 3 failures in 60 s, one trial after 30 s; the fallback model is used at once meanwhile.
+- Retries with exponential backoff and jitter.
+- Database and Redis outages return `503` problem responses with `Retry-After` instead of `500`; working memory degrades gracefully without Redis.
+- OpenTelemetry tracing and metrics (HTTP, agent runs/steps/tools, model calls); exported only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; trace ids in every log line; no message text or tool arguments in spans.
+- API: `GET /system/reliability`, `POST /system/breakers/{provider}/reset`; runs report `resumed_count`.
+- Web: Settings → Reliability (services, model providers with "Try again now", agent recovery); run details say when a run was resumed.
+- Fault-injection tests: database and Redis connections cut through a TCP proxy, the API process hard-killed mid-run and restarted.
+
+### Changed
+- A server restart no longer fails running agent runs; they resume.
+- Agent prompts forbid citing sources no tool returned and require describing tool results exactly (Phase 6 live-run finding).
+
 ## [0.6.0] — 2026-12-24
 
 ### Added — Phase 6 (agents and permission gateway)

@@ -49,7 +49,10 @@ def _now() -> Any:
 
 class AgentRun(Base):
     __tablename__ = "agent_runs"
-    __table_args__ = (Index("ix_agent_runs_user_created", "user_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_agent_runs_user_created", "user_id", "created_at"),
+        Index("ix_agent_runs_status_lease", "status", "lease_expires_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -65,6 +68,12 @@ class AgentRun(Base):
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Durable execution (Phase 7): the worker driving the run holds a renewable lease; when it lapses the
+    # run is resumed by another sweep. `resumed_count` caps how often one run is resumed.
+    lease_owner: Mapped[str | None] = mapped_column(String(120))
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resumed_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
+    last_resumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AgentStep(Base):

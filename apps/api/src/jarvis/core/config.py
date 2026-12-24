@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -98,12 +98,30 @@ class Settings(BaseSettings):
     # TEST ONLY: scripted voice engines for automated tests. Refused outside JARVIS_ENV=test.
     voice_fake: bool = Field(default=False, alias="JARVIS_VOICE_FAKE")
 
+    # ---- Reliability (Phase 7). ----
+    # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
+    # crashed or was killed) is picked up again by the sweeper.
+    agent_lease_seconds: int = Field(default=30, ge=2, le=600, alias="JARVIS_AGENT_LEASE_SECONDS")
+    agent_sweep_seconds: float = Field(default=10, ge=0.2, le=300, alias="JARVIS_AGENT_SWEEP_SECONDS")
+    agent_max_resumes: int = Field(default=3, ge=0, le=20, alias="JARVIS_AGENT_MAX_RESUMES")
+    # Circuit breaker per model provider: open after N failures within the window, retry after cooldown.
+    breaker_failure_threshold: int = Field(default=3, ge=1, le=50, alias="JARVIS_BREAKER_FAILURES")
+    breaker_window_seconds: float = Field(default=60, ge=1, le=3600, alias="JARVIS_BREAKER_WINDOW_SECONDS")
+    breaker_cooldown_seconds: float = Field(
+        default=30, ge=0.1, le=3600, alias="JARVIS_BREAKER_COOLDOWN_SECONDS"
+    )
+    # OpenTelemetry: traces go to an OTLP collector only when its endpoint is set (nothing leaves the
+    # machine otherwise). JARVIS_OTEL_CONSOLE prints spans to the log for local debugging.
+    otel_exporter_otlp_endpoint: str | None = Field(default=None, alias="OTEL_EXPORTER_OTLP_ENDPOINT")
+    otel_console: bool = Field(default=False, alias="JARVIS_OTEL_CONSOLE")
+
     @field_validator(
         "gemini_api_key",
         "openrouter_api_key",
         "xai_api_key",
         "default_model",
         "voice_model_dir",
+        "otel_exporter_otlp_endpoint",
         mode="before",
     )
     @classmethod

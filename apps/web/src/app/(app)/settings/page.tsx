@@ -11,6 +11,7 @@ import { useMotionPrefs } from "@/lib/motion-prefs";
 import { useTheme } from "@/lib/theme";
 import { useAsync } from "@/lib/use-async";
 import { ModelsSection } from "@/components/settings/models-section";
+import { ReliabilitySection } from "@/components/settings/reliability-section";
 import { VoiceSection } from "@/components/settings/voice-section";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
@@ -280,6 +281,13 @@ export default function SettingsPage() {
               onSave={(changes) => void save(changes, "models")}
             />
           )}
+        </Section>
+
+        <Section
+          title="Reliability"
+          description="What JARVIS does when something fails: paused model providers, resumed agent runs, service health."
+        >
+          <ReliabilitySection />
         </Section>
 
         <Section title="Notifications" description="When JARVIS may interrupt you.">

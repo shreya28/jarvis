@@ -8,6 +8,8 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from jarvis.core.logging import get_logger
@@ -104,6 +106,36 @@ def install_error_handlers(app: FastAPI) -> None:
         titles = {404: ("not-found", "Not found"), 405: ("method-not-allowed", "Method not allowed")}
         code, title = titles.get(exc.status_code, ("http-error", "Request failed"))
         return problem(exc.status_code, code, title, str(exc.detail) if exc.detail else None)
+
+    # Phase 7: an outage of a backing service is reported as such (503 + Retry-After), not as a bug.
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(InterfaceError)
+    @app.exception_handler(DBAPIError)
+    async def _database(_: Request, exc: Exception) -> JSONResponse:
+        outage = isinstance(exc, OperationalError | InterfaceError) or (
+            isinstance(exc, DBAPIError) and exc.connection_invalidated
+        )
+        if not outage:  # e.g. a constraint violation: a bug, not an outage
+            return await _unhandled(_, exc)
+        log.warning("database_unavailable", error_type=type(exc).__name__)
+        return problem(
+            503,
+            "database-unavailable",
+            "Database unavailable",
+            "JARVIS cannot reach its database right now. Try again in a moment.",
+            headers={"Retry-After": "5"},
+        )
+
+    @app.exception_handler(RedisError)
+    async def _redis(_: Request, exc: Exception) -> JSONResponse:
+        log.warning("redis_unavailable", error_type=type(exc).__name__)
+        return problem(
+            503,
+            "cache-unavailable",
+            "Cache unavailable",
+            "JARVIS cannot reach Redis right now. Try again in a moment.",
+            headers={"Retry-After": "5"},
+        )
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception) -> JSONResponse:

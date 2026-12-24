@@ -105,6 +105,8 @@ class RunOut(BaseModel):
     created_at: datetime
     finished_at: datetime | None
     agents: list[str]
+    resumed_count: int = 0
+    last_resumed_at: datetime | None = None
 
 
 class RunDetail(RunOut):
@@ -130,17 +132,7 @@ class Decide(BaseModel):
 
 
 def _deps(request: Request) -> orchestrator.Deps:
-    state = request.app.state
-    if not hasattr(state, "agent_locks"):
-        state.agent_locks = {}
-    return orchestrator.Deps(
-        settings=state.settings,
-        db=state.db,
-        embedder=state.embedder,
-        client_factory=getattr(state, "llm_client_factory", None),
-        retry_base_seconds=float(getattr(state, "agent_retry_base", 1.0)),
-        locks=state.agent_locks,
-    )
+    return orchestrator.deps_from_state(request.app.state)
 
 
 async def _chain(settings: Settings, prefs: SettingsData, requested: str | None) -> list[str]:
@@ -190,6 +182,8 @@ def _run_out(run: AgentRun, agents: list[str]) -> dict[str, Any]:
         "created_at": run.created_at,
         "finished_at": run.finished_at,
         "agents": agents,
+        "resumed_count": run.resumed_count,
+        "last_resumed_at": run.last_resumed_at,
     }
 
 

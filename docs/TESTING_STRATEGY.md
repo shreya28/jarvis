@@ -34,7 +34,7 @@
 | Agents (browser) | scripted model server | registry honesty, three agents in parallel stages with handoff and review, destructive action waits for approval then runs once | Phase 6+ (live) |
 | Mobile | Jest + React Native Testing Library | Phase 17 |
 | Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
-| Recovery & fault injection | pytest scenarios with container stop/kill | Phase 7+ |
+| Recovery & fault injection | `tests/test_faults.py` (marker `fault`): TCP proxy cuts Postgres/Redis connections; a real API process is hard-killed mid-run and restarted. `tests/test_reliability.py`: resume, give-up, leases, interrupted approvals, breakers, jitter, spans | database outage → 503 and recovery without restart; agent run survives a DB outage; Redis outage degrades; killed API resumes the run without repeating its change; provider outage → breaker skips it | Phase 7+ (live) |
 | Memory benchmark | synthetic corpus, recall@k, temporal and contradiction cases | Phase 5+ |
 | Performance | k6 or locust smoke on chat and retrieval | Phase 7+ |
 

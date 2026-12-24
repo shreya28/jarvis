@@ -4,6 +4,9 @@ Fallback rule: a provider that is *unavailable* (network, timeout, 429, 5xx) bef
 any text is skipped and the next model in the chain is tried; the switch is reported to the client.
 Once text has streamed, a failure ends the turn with an error instead of silently changing model.
 A *rejected* request (bad key, unknown model, invalid input) is never retried elsewhere.
+
+Circuit breakers (Phase 7): a provider that failed repeatedly is paused for a cooldown and skipped at once
+(reported as unavailable, so the chain falls back) instead of making every turn wait for its timeout.
 """
 
 from __future__ import annotations
@@ -14,8 +17,10 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from jarvis.core import telemetry
 from jarvis.core.config import Settings
 from jarvis.core.logging import get_logger
+from jarvis.core.reliability import breakers
 from jarvis.modules.llm.client import (
     Finish,
     OpenAICompatClient,
@@ -107,6 +112,12 @@ def default_client_factory(settings: Settings) -> ClientFactory:
     return factory
 
 
+def trace_status_error(message: str) -> Any:
+    from opentelemetry.trace import Status, StatusCode
+
+    return Status(StatusCode.ERROR, message[:200])
+
+
 def _add(a: int | None, b: int | None) -> int | None:
     if a is None and b is None:
         return None
@@ -160,14 +171,29 @@ async def run_turn(
         rounds += 1
         produced_text = False
         finish: Finish | None = None
+        error: Exception | None = None
+        client: OpenAICompatClient | None = None
         try:
-            client = factory(ref)
-        except (ProviderRejected, ValueError) as exc:
-            client = None
-            error: Exception | None = exc
+            provider_name: str = parse_model_ref(ref)[0]
+        except ValueError:
+            provider_name = "unknown"
+        breaker = breakers(settings).get(provider_name)
+        paused = not breaker.allow()
+        if paused:
+            error = ProviderUnavailable(
+                f"{provider_name} is paused after repeated failures; "
+                f"it will be tried again in {int(breaker.retry_in()) + 1} s."
+            )
         else:
-            error = None
+            try:
+                client = factory(ref)
+            except (ProviderRejected, ValueError) as exc:
+                error = exc
 
+        call_started = time.perf_counter()
+        span = telemetry.tracer().start_span(
+            "llm.call", attributes={"llm.provider": provider_name, "llm.model_ref": ref, "llm.round": rounds}
+        )
         if client is not None:
             try:
                 _, model = parse_model_ref(ref)
@@ -188,6 +214,28 @@ async def run_turn(
                 error = exc
             finally:
                 await client.aclose()
+            # Only a provider that could not be reached counts against its breaker; a rejection (bad key,
+            # unknown model) means it is up.
+            if isinstance(error, ProviderUnavailable):
+                breaker.record_failure(str(error))
+            else:
+                breaker.record_success()
+        outcome = "paused" if paused else ("ok" if error is None else type(error).__name__)
+        span.set_attribute("llm.outcome", outcome)
+        if prompt_tokens is not None:
+            span.set_attribute("llm.prompt_tokens", prompt_tokens)
+        if error is not None:
+            span.set_status(trace_status_error(str(error)))
+        span.end()
+        telemetry.count(
+            "jarvis.llm.calls", "Model calls by provider and outcome", provider=provider_name, outcome=outcome
+        )
+        telemetry.record_ms(
+            "jarvis.llm.duration",
+            "Model call duration",
+            (time.perf_counter() - call_started) * 1000,
+            provider=provider_name,
+        )
 
         if error is not None:
             retryable = isinstance(error, ProviderUnavailable) or (

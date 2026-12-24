@@ -12,6 +12,7 @@ from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
+from redis.exceptions import RedisError
 from sqlalchemy import CursorResult, DateTime, delete, func, select
 
 from jarvis.core.deps import CurrentUser, SessionDep, get_rate_limiter
@@ -711,7 +712,10 @@ async def working(
     convo = await session.get(Conversation, conversation_id)
     if convo is None or convo.user_id != user.id:
         raise NotFound("Conversation not found.")
-    wm = await working_memory(request.app.state.redis, conversation_id)
+    try:
+        wm = await working_memory(request.app.state.redis, conversation_id)
+    except RedisError:  # working memory lives in Redis; without it there is simply nothing to show
+        wm = {"recalled": [], "turns": 0, "updated_at": None}
     ids = [uuid.UUID(i) for i in wm["recalled"]]
     items = (
         list(

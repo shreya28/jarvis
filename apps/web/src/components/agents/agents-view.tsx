@@ -185,6 +185,8 @@ function RunDetailPanel({
             <p className="mt-1 text-xs text-muted">
               {r.plan_source === "model" && "Planned by the Core Agent."}
               {r.plan_source === "fallback" && "The model's plan was unusable, so agents were picked by keywords."}
+              {r.resumed_count > 0 &&
+                ` Resumed ${r.resumed_count === 1 ? "once" : `${r.resumed_count} times`} after an interruption, without repeating finished work.`}
               {" "}
               {new Date(r.created_at).toLocaleString("en-IN")}
             </p>

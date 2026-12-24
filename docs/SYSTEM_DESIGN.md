@@ -112,11 +112,33 @@ See [ADR 0006](adr/0006-long-term-memory.md).
 - **API:** `GET /agents`, `POST/GET /agents/runs`, `GET /agents/runs/{id}`, `POST /agents/runs/{id}/cancel`, `GET /approvals?state=pending|all`. Runs are rate-limited (10/min, 3 active).
 - **Notifications:** an approval request and a finished run each raise a notification linking to `/agents?run=<id>`.
 
-## 10. Reliability **(planned, Phase 7)**
+## 10. Reliability **(built, Phase 7 — see ADR 0008)** {#reliability}
 
-- `task_checkpoints` table: task id, step, state blob, idempotency key, attempt count, next_retry_at.
-- Retries with exponential backoff and jitter; circuit breakers per provider.
-- Fault-injection tests for: API crash, DB disconnect, Redis disconnect, provider outage, worker kill, interrupted long task.
+- **Checkpoints:** agent run state is committed step by step in `agent_runs`, `agent_steps`, `approvals`; resuming
+  resets `running` steps to `pending` and drives the graph again. Finished runs are never driven again.
+- **Leases** (`agents/durable.py`): `agent_runs.lease_owner`, `lease_expires_at` (TTL `JARVIS_AGENT_LEASE_SECONDS`,
+  30 s, renewed every TTL/3), `resumed_count`, `last_resumed_at`. Claimed by conditional `UPDATE`; released on
+  completion and graceful shutdown; kept on transient database/network errors so the run resumes after the outage.
+- **Sweeper** (`orchestrator.recover`, at startup then every `JARVIS_AGENT_SWEEP_SECONDS`, 10 s): resumes runs whose
+  lease lapsed (`FOR UPDATE SKIP LOCKED`); stops a run after `JARVIS_AGENT_MAX_RESUMES` (3) resumes; marks approvals
+  stuck in `executing` for 5 min as failed ("may or may not have happened", owner notified, never re-run); settles
+  decisions whose follow-up never ran (after 60 s).
+- **Idempotency:** per-step hash of each L2+ tool call (repeat → "already done"); single-use approvals with an
+  atomic claim; retried attempts are told what was already done.
+- **Retries:** exponential backoff with equal jitter (`core/reliability.backoff_delay`).
+- **Circuit breakers** (`core/reliability.py`): one per model provider; open after `JARVIS_BREAKER_FAILURES` (3)
+  unavailable errors within `JARVIS_BREAKER_WINDOW_SECONDS` (60 s); half-open after `JARVIS_BREAKER_COOLDOWN_SECONDS`
+  (30 s) with a single trial. An open breaker counts as unavailable, so the fallback chain moves on at once.
+- **Outages:** database errors → `503 database-unavailable`, Redis errors → `503 cache-unavailable`, both with
+  `Retry-After: 5`; the rate limiter counts in memory and working memory is skipped while Redis is down.
+- **API:** `GET /system/reliability` (services, provider breakers, agent recovery counts, telemetry exporters),
+  `POST /system/breakers/{provider}/reset`. Settings → Reliability shows them; run details say when a run was resumed.
+- **OpenTelemetry** (`core/telemetry.py`): spans `HTTP …`, `agent.run`, `agent.step`, `agent.tool`, `llm.call`;
+  metrics `jarvis.llm.calls`, `jarvis.llm.duration`, `jarvis.agent.steps`, `jarvis.gateway.decisions`,
+  `jarvis.agent.recovery`. OTLP/HTTP export only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; `JARVIS_OTEL_CONSOLE`
+  prints spans. Logs carry `trace_id`/`span_id`. Attributes never contain message text or tool arguments.
+- **Fault injection** (`tests/test_faults.py`, marker `fault`): a TCP proxy cuts Postgres or Redis mid-test; a real
+  API process is hard-killed mid-run and restarted.
 
 ## 11. Integrations **(planned, Phases 11–16)**
 

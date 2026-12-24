@@ -27,6 +27,7 @@ from redis.asyncio import Redis
 from sqlalchemy import create_engine, text
 
 from jarvis.core.config import Settings, get_settings
+from jarvis.core.reliability import reset_breakers
 from jarvis.db.models import metadata
 from jarvis.main import create_app
 
@@ -51,6 +52,10 @@ def _test_settings(**overrides: object) -> Settings:
         "voice_fake": False,
         # Memory: deterministic offline embeddings, so tests never need the embedding model.
         "embed_fake": True,
+        # Breakers would pause the scripted provider between unrelated tests; breaker tests set their own.
+        "breaker_failure_threshold": 50,
+        # Recovery sweeps run only when a test calls them (fault tests use short leases explicitly).
+        "agent_sweep_seconds": 300,
         **overrides,
     }
     return base.model_copy(update=data)
@@ -88,6 +93,7 @@ def _truncate(url: str) -> None:
 @pytest.fixture
 async def app(settings: Settings, migrated_db: str) -> AsyncIterator[FastAPI]:
     _truncate(migrated_db)
+    reset_breakers()
     application = create_app(settings)
     async with application.router.lifespan_context(application):
         redis: Redis = application.state.redis

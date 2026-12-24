@@ -24,25 +24,28 @@ approval survive).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import operator
 import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jarvis.core import telemetry
 from jarvis.core.config import Settings
 from jarvis.core.logging import get_logger
+from jarvis.core.reliability import backoff_delay
 from jarvis.db.session import Database
-from jarvis.modules.agents import gateway
+from jarvis.modules.agents import durable, gateway
 from jarvis.modules.agents.models import AgentRun, AgentStep, Approval
 from jarvis.modules.agents.registry import REGISTRY, AgentSpec, reviewer_for
 from jarvis.modules.audit import service as audit
@@ -316,7 +319,7 @@ def build_graph(deps: Deps) -> Any:
             run = await session.get(AgentRun, run_id)
             if run is None:
                 return {"next": "stop", "ready": []}
-            if run.status == "cancelled":
+            if run.status in ("cancelled", "completed", "failed"):
                 return {"next": "stop", "ready": []}
             steps = list(
                 (
@@ -394,13 +397,22 @@ def build_graph(deps: Deps) -> Any:
 
 
 async def execute_step(deps: Deps, run_id: uuid.UUID, step_id: uuid.UUID) -> None:
+    with telemetry.tracer().start_as_current_span(
+        "agent.step", attributes={"agent.run_id": str(run_id), "agent.step_id": str(step_id)}
+    ) as span:
+        status = await _execute_step(deps, run_id, step_id)
+        span.set_attribute("agent.step_status", status or "skipped")
+        telemetry.count("jarvis.agent.steps", "Agent steps by final status", status=status or "skipped")
+
+
+async def _execute_step(deps: Deps, run_id: uuid.UUID, step_id: uuid.UUID) -> str | None:
     async with deps.db.sessionmaker() as session:
         run = await session.get(AgentRun, run_id)
         step = await session.get(AgentStep, step_id)
         if run is None or step is None:
-            return
+            return None
         if run.status == "cancelled":
-            return
+            return None
         step.status, step.started_at = "running", datetime.now(UTC)
         await session.commit()
         prefs = await _prefs(session, run.user_id)
@@ -455,6 +467,7 @@ async def execute_step(deps: Deps, run_id: uuid.UUID, step_id: uuid.UUID) -> Non
             agent=step.handled_by or step.agent,
             status=step.status,
         )
+        return step.status
 
 
 async def _attempts(
@@ -509,7 +522,7 @@ async def _attempts(
             return text, model_ref, None
         log.warning("agent_attempt_failed", step=step.key, agent=spec.name, attempt=attempt, error=error)
         if attempt < MAX_ATTEMPTS:
-            await asyncio.sleep(deps.retry_base_seconds * 2 ** (attempt - 1))
+            await asyncio.sleep(backoff_delay(attempt, deps.retry_base_seconds))
     return None, model_ref, error
 
 
@@ -528,6 +541,31 @@ def _gateway_runner(
         except (json.JSONDecodeError, ValueError) as exc:
             return False, {"error": f"Invalid arguments: {exc}"}
         decision = gateway.authorize(spec, name, args, auto_reversible=auto_reversible)
+        telemetry.count(
+            "jarvis.gateway.decisions",
+            "Permission gateway decisions",
+            agent=spec.name,
+            tool=name,
+            level=decision.level,
+            decision=decision.outcome,
+        )
+        trace_span = telemetry.tracer().start_span(
+            "agent.tool",
+            attributes={
+                "agent.name": spec.name,
+                "tool.name": name,
+                "tool.level": decision.level,
+                "gateway.decision": decision.outcome,
+            },
+        )
+        try:
+            return await _run_authorized(name, raw_args, args, decision)
+        finally:
+            trace_span.end()
+
+    async def _run_authorized(
+        name: str, raw_args: str, args: dict[str, Any], decision: gateway.Decision
+    ) -> tuple[bool, dict[str, Any]]:
         digest = gateway.args_hash(name, args)
         if decision.outcome != "deny" and decision.level >= 2:
             # Idempotency: the same change requested again in this step (e.g. by a retry) is not repeated.
@@ -698,24 +736,56 @@ async def summarize_run(deps: Deps, run_id: uuid.UUID) -> None:
 
 
 async def drive(deps: Deps, run_id: uuid.UUID) -> None:
-    """Run (or continue) a run's graph. One driver per run at a time."""
+    """Run (or continue) a run's graph. One driver per run at a time: a lock in this process and a lease
+    in the database across processes."""
     lock = deps.locks.setdefault(run_id, asyncio.Lock())
     async with lock:
+        ttl = deps.settings.agent_lease_seconds
         try:
-            await build_graph(deps).ainvoke({"run_id": str(run_id), "finished": []}, {"recursion_limit": 80})
-        except Exception as exc:  # never leave a run silently "running"
-            log.exception("agent_run_crashed", run_id=str(run_id))
-            async with deps.db.sessionmaker() as session:
-                await session.execute(
-                    update(AgentRun)
-                    .where(AgentRun.id == run_id, AgentRun.status.in_(("planning", "running")))
-                    .values(
-                        status="failed",
-                        error=f"Internal error: {type(exc).__name__}",
-                        finished_at=datetime.now(UTC),
-                    )
+            if not await durable.claim(deps.db, run_id, ttl):
+                log.info("agent_run_leased_elsewhere", run_id=str(run_id))
+                return
+        except Exception as exc:
+            if durable.is_transient(exc):  # database down: the sweeper retries once it is back
+                log.warning("agent_run_claim_failed", run_id=str(run_id), error_type=type(exc).__name__)
+                return
+            raise
+        beat = asyncio.create_task(durable.heartbeat(deps.db, run_id, ttl))
+        release = True
+        try:
+            with telemetry.tracer().start_as_current_span(
+                "agent.run", attributes={"agent.run_id": str(run_id)}
+            ):
+                await build_graph(deps).ainvoke(
+                    {"run_id": str(run_id), "finished": []}, {"recursion_limit": 80}
                 )
-                await session.commit()
+        except asyncio.CancelledError:
+            raise  # shutting down: the lease is released below, so the next start resumes the run at once
+        except Exception as exc:
+            if durable.is_transient(exc):
+                # Not a bug: the database or network failed mid-run. Keep the lease so it lapses on its own
+                # and the sweeper resumes the run from its last committed step once things recover.
+                release = False
+                log.warning("agent_run_paused", run_id=str(run_id), error_type=type(exc).__name__)
+            else:  # never leave a run silently "running"
+                log.exception("agent_run_crashed", run_id=str(run_id))
+                with contextlib.suppress(Exception):
+                    async with deps.db.sessionmaker() as session:
+                        await session.execute(
+                            update(AgentRun)
+                            .where(AgentRun.id == run_id, AgentRun.status.in_(("planning", "running")))
+                            .values(
+                                status="failed",
+                                error=f"Internal error: {type(exc).__name__}",
+                                finished_at=datetime.now(UTC),
+                            )
+                        )
+                        await session.commit()
+        finally:
+            beat.cancel()
+            if release:
+                with contextlib.suppress(Exception):
+                    await durable.release(deps.db, run_id)
 
 
 async def settle_approval(deps: Deps, approval_id: uuid.UUID) -> None:
@@ -742,8 +812,14 @@ async def settle_approval(deps: Deps, approval_id: uuid.UUID) -> None:
                 if ok
                 else f"Approved, but it failed: {result.get('error')}"
             )
-        else:
+        elif approval.status == "failed":
+            line = f"Approved, but it did not finish: {(approval.result or {}).get('error', 'it failed')}"
+        elif approval.status == "expired":
+            line = f"Not done: the approval request expired ({approval.summary})."
+        elif approval.status in ("rejected", "cancelled"):
             line = f"You declined: {approval.summary}."
+        else:  # still pending, executing or already settled: nothing to do here
+            return
         step = await session.get(AgentStep, approval.step_id)
         if step is None:
             return
@@ -761,24 +837,175 @@ async def settle_approval(deps: Deps, approval_id: uuid.UUID) -> None:
     await drive(deps, run_id)
 
 
-async def mark_interrupted(db: Database) -> int:
-    """At startup: runs that were mid-flight when the server stopped cannot continue yet (Phase 7)."""
-    async with db.sessionmaker() as session:
-        now = datetime.now(UTC)
-        await session.execute(
-            update(AgentStep)
-            .where(AgentStep.status == "running")
-            .values(status="failed", error="Interrupted by a server restart.", finished_at=now)
+EXECUTING_STALE = timedelta(minutes=5)
+SETTLE_STALE = timedelta(seconds=60)
+
+
+async def recover(app_state: Any, deps: Deps) -> dict[str, int]:
+    """One recovery sweep. Safe to run at any time and from several workers at once.
+
+    - Runs whose lease lapsed (their worker died) are resumed from the last committed step; a run that keeps
+      getting interrupted is stopped after `agent_max_resumes` tries instead of looping forever.
+    - An approved action whose execution was interrupted may or may not have happened: it is marked failed
+      and the owner is told; it is never run a second time automatically.
+    - Decisions whose follow-up never ran (crash between the decision and the follow-up) are settled.
+    """
+    now = datetime.now(UTC)
+    ttl = timedelta(seconds=deps.settings.agent_lease_seconds)
+    counts = {"resumed": 0, "given_up": 0, "approvals_failed": 0, "approvals_settled": 0}
+    to_drive: list[uuid.UUID] = []
+    to_settle: list[uuid.UUID] = []
+    async with deps.db.sessionmaker() as session:
+        runs = list(
+            (
+                await session.execute(
+                    select(AgentRun)
+                    .where(
+                        AgentRun.status.in_(("planning", "running")),
+                        or_(
+                            AgentRun.lease_expires_at < now,
+                            and_(AgentRun.lease_owner.is_(None), AgentRun.updated_at < now - ttl),
+                        ),
+                    )
+                    .order_by(AgentRun.created_at)
+                    .limit(20)
+                    .with_for_update(skip_locked=True)
+                )
+            ).scalars()
         )
-        result = await session.execute(
-            update(AgentRun)
-            .where(AgentRun.status.in_(("planning", "running")))
-            .values(
-                status="failed", error="Interrupted by a server restart. Start it again.", finished_at=now
+        for run in runs:
+            lock = deps.locks.get(run.id)
+            if lock is not None and lock.locked():
+                continue  # this process is still driving it
+            unfinished = update(AgentStep).where(AgentStep.run_id == run.id, AgentStep.status == "running")
+            if run.resumed_count >= deps.settings.agent_max_resumes:
+                await session.execute(
+                    unfinished.values(status="failed", error="Interrupted too often.", finished_at=now)
+                )
+                run.status = "failed"
+                run.error = f"Stopped after {run.resumed_count} interruptions. Start it again when ready."
+                run.finished_at = run.updated_at = now
+                run.lease_owner, run.lease_expires_at = None, None
+                audit.record(session, "agents.gave_up", run.user_id, run_id=str(run.id))
+                session.add(
+                    Notification(
+                        user_id=run.user_id,
+                        level="error",
+                        title="Agents could not finish",
+                        body="The run was interrupted too often and has been stopped.",
+                        source="agents",
+                        link=f"/agents?run={run.id}",
+                    )
+                )
+                counts["given_up"] += 1
+                continue
+            # Steps that were mid-flight start again; their recorded tool calls stay, so changes already
+            # made are not repeated (see the gateway runner).
+            await session.execute(unfinished.values(status="pending"))
+            run.resumed_count += 1
+            run.last_resumed_at = run.updated_at = now
+            run.lease_owner, run.lease_expires_at = None, None
+            audit.record(session, "agents.resumed", run.user_id, run_id=str(run.id), times=run.resumed_count)
+            to_drive.append(run.id)
+            counts["resumed"] += 1
+
+        stale_exec = list(
+            (
+                await session.execute(
+                    select(Approval)
+                    .where(Approval.status == "executing", Approval.decided_at < now - EXECUTING_STALE)
+                    .with_for_update(skip_locked=True)
+                )
+            ).scalars()
+        )
+        for approval in stale_exec:
+            approval.status = "failed"
+            approval.result = {
+                "error": "It was interrupted while running, so it may or may not have happened. "
+                "Check before trying again."
+            }
+            approval.executed_at = now
+            audit.record(
+                session,
+                "approval.interrupted",
+                approval.user_id,
+                approval_id=str(approval.id),
+                tool=approval.tool,
             )
-        )
+            session.add(
+                Notification(
+                    user_id=approval.user_id,
+                    level="warning",
+                    title="An approved action was interrupted",
+                    body=f"{approval.summary}: it may or may not have happened. Please check.",
+                    source="agents",
+                    link=f"/agents?run={approval.run_id}" if approval.run_id else "/agents",
+                )
+            )
+            to_settle.append(approval.id)
+            counts["approvals_failed"] += 1
+
+        unsettled = (
+            await session.execute(
+                select(Approval.id)
+                .join(AgentStep, AgentStep.id == Approval.step_id)
+                .where(
+                    Approval.decided_at < now - SETTLE_STALE,
+                    or_(
+                        Approval.status == "approved",
+                        and_(
+                            Approval.status.in_(("rejected", "expired", "failed")),
+                            AgentStep.status == "waiting_approval",
+                        ),
+                    ),
+                )
+                .limit(20)
+            )
+        ).scalars()
+        for approval_id in unsettled:
+            if approval_id not in to_settle:
+                to_settle.append(approval_id)
+                counts["approvals_settled"] += 1
         await session.commit()
-        return int(getattr(result, "rowcount", 0) or 0)
+
+    for run_id in to_drive:
+        spawn(app_state, lambda rid=run_id: drive(deps, rid))  # type: ignore[misc]
+    for approval_id in to_settle:
+        spawn(app_state, lambda aid=approval_id: settle_approval(deps, aid))  # type: ignore[misc]
+    if any(counts.values()):
+        log.warning("agent_recovery", **counts)
+        for key, value in counts.items():
+            if value:
+                telemetry.count(
+                    "jarvis.agent.recovery", "Agent runs and approvals recovered", value, kind=key
+                )
+    return counts
+
+
+async def sweeper(app_state: Any, make_deps: Callable[[], Deps]) -> None:
+    """Background loop: a sweep at startup, then every `agent_sweep_seconds`."""
+    while True:
+        deps = make_deps()
+        try:
+            await recover(app_state, deps)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # e.g. the database is down: try again next round
+            log.warning("agent_sweep_failed", error_type=type(exc).__name__)
+        await asyncio.sleep(deps.settings.agent_sweep_seconds)
+
+
+def deps_from_state(state: Any) -> Deps:
+    if not hasattr(state, "agent_locks"):
+        state.agent_locks = {}
+    return Deps(
+        settings=state.settings,
+        db=state.db,
+        embedder=state.embedder,
+        client_factory=getattr(state, "llm_client_factory", None),
+        retry_base_seconds=float(getattr(state, "agent_retry_base", 1.0)),
+        locks=state.agent_locks,
+    )
 
 
 def spawn(app_state: Any, coro_factory: Callable[[], Any]) -> None:

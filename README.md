@@ -2,7 +2,7 @@
 
 JARVIS is a personal AI operating system: a local-first core that will understand, remember, research, build and act on the owner's behalf — with every consequential action gated by explicit approval.
 
-> **Status (2026-12-24): Phase 6 — Agents complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
+> **Status (2026-12-24): Phase 7 — Reliability complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
 
 ## What works today
 
@@ -11,9 +11,10 @@ JARVIS is a personal AI operating system: a local-first core that will understan
 - **Conversation**: streaming chat with Markdown replies, model choice per conversation, automatic fallback, read-only tools (time, activity, notifications), token and cost tracking, stop/retry, search, rename and confirmed delete.
 - **Memory**: learns lasting facts from what you say (never secrets), hybrid search by meaning and keyword with local embeddings, versioned history with sources, procedures, past-conversation search, encrypted export/import, and database backups that are checked by restoring them.
 - **Agents**: 15 specialised agents on LangGraph (Core, Research, Coding, GitHub, Email, Browser, Desktop, Memory, Finance, Commerce, Career, Document, Security, QA, Productivity). The Core Agent plans, independent steps run in parallel, results are handed on and reviewed by the QA Agent, failures are retried and taken over. Every tool call goes through one permission gateway (L1 read-only → L4 money/external); destructive actions need your approval, and money or external actions also need a typed code. Agents whose integrations are not built yet are marked “Not connected”.
+- **Reliability**: agent runs survive crashes and restarts (they resume where they stopped, without repeating changes), a failing model provider is paused and the fallback used, database or Redis outages give clear "unavailable" answers and recover without a restart, and everything is traced with OpenTelemetry (kept local unless you point it at a collector). Settings → Reliability shows the state.
 - **Voice**: push-to-talk (hold or click the mic), local speech-to-text (faster-whisper), spoken replies (Piper) you can interrupt, optional wake word (openWakeWord), microphone choice, and a red “Mic on” indicator with one-click mute whenever the microphone is open.
 - **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
-- **Tests**: 168 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, and live checks of the local model, voice engines and backup restore), 52 frontend unit tests, 71 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
+- **Tests**: 185 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), and live checks of the local model, voice engines and backup restore), 55 frontend unit tests, 73 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
 
 Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 
@@ -74,6 +75,12 @@ JARVIS refuses to store passwords, PINs, OTPs, card, bank or ID numbers, even if
 4. **All agents** lists every agent, its tools, the highest level it may request, and which integrations are not connected yet. The switch “Allow reversible changes without asking” controls L2 actions such as saving a memory or a reminder.
 
 With the local 3B model, planning is sometimes unusable; JARVIS then picks agents by keywords and says so on the run. A larger local model or a cloud key plans better.
+
+## Reliability and tracing
+
+- If the API stops in the middle of an agent task (crash, restart, power cut), it picks the task up again within about 40 seconds of starting, from the last finished step, and never repeats a change it already made. An approved action that was interrupted while running is marked “may or may not have happened” for you to check; it is not run twice.
+- **Settings → Reliability** shows the database, Redis and each model provider. A provider that keeps failing is paused for 30 seconds and your fallback model is used; **Try again now** un-pauses it.
+- **Tracing (optional):** JARVIS records OpenTelemetry traces but sends them nowhere by default. To look at them, run a collector such as Jaeger locally and set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` in `.env`, or set `JARVIS_OTEL_CONSOLE=true` to print spans to the API log. Every log line carries a `trace_id`.
 
 ## Backups
 

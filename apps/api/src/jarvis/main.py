@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from jarvis.core import telemetry
 from jarvis.core.config import Settings, __version__, get_settings
 from jarvis.core.errors import install_error_handlers
 from jarvis.core.logging import configure_logging, get_logger
@@ -16,7 +18,7 @@ from jarvis.core.middleware import RequestContextMiddleware
 from jarvis.core.redis import RateLimiter, create_redis
 from jarvis.db.session import Database
 from jarvis.modules.activity.router import router as activity_router
-from jarvis.modules.agents.orchestrator import mark_interrupted
+from jarvis.modules.agents.orchestrator import deps_from_state, sweeper
 from jarvis.modules.agents.router import router as agents_router
 from jarvis.modules.auth.router import router as auth_router
 from jarvis.modules.conversations.router import router as conversations_router
@@ -49,13 +51,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.background_tasks = set()
         app.state.voice.start()
         app.state.agent_locks = {}
-        interrupted = await mark_interrupted(app.state.db)
-        if interrupted:
-            log.warning("agent_runs_interrupted", count=interrupted)
+        # Durable agent runs: resume work left by a crashed or restarted worker, then keep sweeping.
+        app.state.sweeper = asyncio.create_task(sweeper(app.state, lambda: deps_from_state(app.state)))
         log.info("startup", version=__version__, env=settings.env.value)
         try:
             yield
         finally:
+            app.state.sweeper.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await app.state.sweeper
             pending = list(app.state.background_tasks)
             for task in pending:
                 task.cancel()
@@ -75,6 +79,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
     install_error_handlers(app)
+    telemetry.configure(settings)
+    telemetry.instrument(app)
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,

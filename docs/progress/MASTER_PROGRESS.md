@@ -4,9 +4,9 @@ _Last updated: 2026-12-24_
 
 | Field | Value |
 |---|---|
-| Current phase | **Phase 7 — Reliability** (next) |
+| Current phase | **Phase 8 — Collaborative workspace** (next) |
 | Current milestone | — |
-| Completed phases | Phase 0, Phase 1, Phase 2, Phase 3, Phase 4, Phase 5, Phase 6 |
+| Completed phases | Phase 0 – Phase 7 |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -20,8 +20,8 @@ _Last updated: 2026-12-24_
 | 4 | Voice | ✅ Complete | [PHASE_04](PHASE_04.md) · local engines, no keys |
 | 5 | Long-term memory | ✅ Complete (with 5.1) | [PHASE_05](PHASE_05.md) · local embeddings, tested backups; 5.1 added dates, knowledge graph, timeline, temporal/entity retrieval after the 0.5.0 report overstated completeness |
 | 6 | Multi-agent orchestration | ✅ Complete | [PHASE_06](PHASE_06.md) · 15 agents (4 live, 4 limited, 7 planned until their integrations exist), LangGraph, L1–L4 gateway and approvals |
-| 7 | Reliability | ⏳ Next | |
-| 8 | Collaborative workspace | Pending | |
+| 7 | Reliability | ✅ Complete | [PHASE_07](PHASE_07.md) · resumable agent runs (leases + sweeper), idempotent recovery, provider circuit breakers, 503s for outages, OpenTelemetry, fault-injection suite |
+| 8 | Collaborative workspace | ⏳ Next | |
 | 9 | JARVIS Forge | Pending | |
 | 10 | Computer use & desktop app | Pending | |
 | 11 | Gmail | Pending | needs Google OAuth client |
@@ -38,11 +38,11 @@ _Last updated: 2026-12-24_
 
 | Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| API (pytest, not live) | 164 | 164 | 0 | 0 |
+| API (pytest, not live, incl. 4 fault-injection tests) | 181 | 181 | 0 | 0 |
 | API live: Checkpoint 6 three-agent run on the local model | 1 | 1 | 0 | 0 |
 | API live (local model, voice, backup), last run Phase 5 | 3 | 3 | 0 | 0 |
-| Web (vitest) | 52 | 52 | 0 | 0 |
-| E2E (Playwright + axe), full suite | 73 | 71 | 0 | 2 (by design) |
+| Web (vitest) | 55 | 55 | 0 | 0 |
+| E2E (Playwright + axe), full suite | 75 | 71 | 2 (desktop timeouts under memory pressure; passed on rerun, see PHASE_07) | 2 (by design) |
 | Web build | 1 | 1 | 0 | 0 |
 
 ## Known defects
@@ -51,12 +51,12 @@ _Last updated: 2026-12-24_
 
 ## Architecture decisions
 
-[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway
+[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway · [ADR 0008](../adr/0008-reliability.md) reliability
 
 ## Next implementation steps
 
-1. Phase 7: reliability — durable checkpoints so interrupted agent runs resume, retries with jitter, circuit breakers per model provider, OpenTelemetry, fault-injection suite.
-2. Phase 8: collaborative workspace.
+1. Phase 8: collaborative workspace.
+2. Phase 9: JARVIS Forge.
 
 ## Waiting on you (optional, not blocking)
 

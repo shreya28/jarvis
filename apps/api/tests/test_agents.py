@@ -20,7 +20,7 @@ from sqlalchemy import select, update
 
 from jarvis.modules.agents import gateway, orchestrator
 from jarvis.modules.agents import router as agents_router
-from jarvis.modules.agents.models import AgentRun, AgentStep, Approval
+from jarvis.modules.agents.models import Approval
 from jarvis.modules.agents.registry import REGISTRY, AgentSpec, register, reviewer_for
 from jarvis.modules.llm.tools import ToolContext, run_tool
 from jarvis.modules.memory.models import MemoryItem
@@ -558,24 +558,6 @@ async def test_cancel_and_ownership(app: FastAPI, client: httpx.AsyncClient, loc
     assert run["steps"][0]["status"] == "cancelled"
     assert run["approvals"][0]["status"] == "cancelled"
     assert (await client.get(AP, headers=h)).json()["pending"] == 0
-
-
-async def test_interrupted_runs_are_marked_at_startup(app: FastAPI, client: httpx.AsyncClient) -> None:
-    h = await owner(client)
-    uid = await _user_id(client, h)
-    async with app.state.db.sessionmaker() as s:
-        run = AgentRun(user_id=uid, goal="g", status="running", model_chain=[])
-        s.add(run)
-        await s.flush()
-        s.add(AgentStep(run_id=run.id, key="s1", position=0, agent="core", task="t", status="running"))
-        waiting = AgentRun(user_id=uid, goal="w", status="waiting_approval", model_chain=[])
-        s.add(waiting)
-        await s.commit()
-        run_id, waiting_id = run.id, waiting.id
-    assert await orchestrator.mark_interrupted(app.state.db) == 1
-    async with app.state.db.sessionmaker() as s:
-        assert (await s.get(AgentRun, run_id)).status == "failed"  # type: ignore[union-attr]
-        assert (await s.get(AgentRun, waiting_id)).status == "waiting_approval"  # type: ignore[union-attr]
 
 
 async def test_run_validation_and_auth(client: httpx.AsyncClient) -> None:

@@ -14,7 +14,8 @@ Agents (Phase 6), recognised by their system prompt:
   * planner              → a goal with "forget" becomes one Memory Agent step; anything else becomes
                            Research + Productivity in parallel, then Document using both results
   * Memory Agent         → asks for forget_memory (L3, needs approval), then reports
-  * Productivity Agent   → calls create_reminder (L2), then reports
+  * Productivity Agent   → calls create_reminder (L2), then reports (after 8 s when the goal says
+                           "slowly", so fault tests can kill the API between the change and the report)
   * other agents         → a short structured result; QA review approves; the summary says "Done"
 """
 
@@ -126,6 +127,9 @@ class Handler(BaseHTTPRequestHandler):
                     call("forget_memory", {"subject": "home city"})
             elif agent and agent.group(1) == "Productivity":
                 if after_tool:
+                    if "slowly" in system.lower():
+                        # Fault tests kill the API here: the reminder exists, the step is not finished.
+                        time.sleep(8)
                     result("Reminder set for Monday 7 am.")
                 else:
                     call("create_reminder", {"title": "Morning workout", "body": "Monday 7 am"})

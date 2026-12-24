@@ -50,6 +50,40 @@ export type HealthCheck = { name: string; status: "ok" | "down"; latency_ms?: nu
 export type Readiness = { status: "ok" | "degraded"; version: string; checks: HealthCheck[] };
 export type SystemInfo = { version: string; environment: string; migration_revision: string | null };
 
+// Phase 7: reliability
+export type BreakerState = "closed" | "open" | "half_open";
+export type ProviderBreaker = {
+  name: string;
+  label: string;
+  configured: boolean;
+  state: BreakerState;
+  recent_failures: number;
+  threshold: number;
+  retry_in_seconds: number;
+  last_error: string | null;
+  times_opened: number;
+  total_failures: number;
+  total_successes: number;
+};
+export type Reliability = {
+  status: "ok" | "degraded";
+  services: { name: string; status: "ok" | "down"; latency_ms?: number | null; error?: string | null }[];
+  providers: ProviderBreaker[];
+  agents: {
+    active_runs: number;
+    waiting_approval: number;
+    resumed_24h: number;
+    gave_up_24h: number;
+    interrupted_actions_24h: number;
+    lease_seconds: number;
+    sweep_seconds: number;
+    max_resumes: number;
+    worker: string;
+  };
+  telemetry_exporters: string[];
+  trace_id: string | null;
+};
+
 let accessToken: string | null = null;
 let refreshInFlight: Promise<TokenResponse | null> | null = null;
 
@@ -170,6 +204,9 @@ export const system = {
     throw new ApiError(await toProblem(res));
   },
   info: () => api<SystemInfo>("/api/v1/system/info"),
+  reliability: () => api<Reliability>("/api/v1/system/reliability"),
+  resetBreaker: (name: string) =>
+    api<ProviderBreaker>(`/api/v1/system/breakers/${encodeURIComponent(name)}/reset`, { method: "POST" }),
 };
 
 // ---------------------------------------------------------------- Phase 2
@@ -540,6 +577,8 @@ export type AgentRun = {
   created_at: string;
   finished_at: string | null;
   agents: string[];
+  resumed_count: number;
+  last_resumed_at: string | null;
 };
 export type AgentRunDetail = AgentRun & { steps: AgentStep[]; approvals: Approval[] };
 
