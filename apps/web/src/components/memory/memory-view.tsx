@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   Brain,
+  CalendarDays,
   History,
+  Link2,
   ListChecks,
   MessageSquareText,
   Pencil,
@@ -15,10 +17,15 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  X,
 } from "lucide-react";
 import { Alert, Badge, Button, ConfirmDialog, EmptyState, PageHeader, Panel, Segmented, Skeleton } from "@/components/ui";
 import { MemoryControls } from "@/components/memory/memory-controls";
 import { ProceduresPanel } from "@/components/memory/procedures-panel";
+import { ConnectionsPanel, TimelinePanel } from "@/components/memory/memory-insights";
+import { dayLabel, KIND_LABELS, learnedRange, parseEntityNames, type LearnedWindow } from "@/components/memory/memory-utils";
+
+export { dayLabel, KIND_LABELS };
 import {
   ApiError,
   memory,
@@ -27,22 +34,14 @@ import {
   type MemoryDetail,
   type MemoryItem,
   type MemoryKind,
+  type MemoryLink,
   type MemoryStats,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { absoluteTime, relativeTime } from "@/lib/format";
 import { useAsync } from "@/lib/use-async";
 
-type Tab = "memories" | "procedures" | "conversations" | "controls";
-
-export const KIND_LABELS: Record<MemoryKind, string> = {
-  fact: "Fact",
-  preference: "Preference",
-  person: "Person",
-  project: "Project",
-  event: "Event",
-  other: "Other",
-};
+type Tab = "memories" | "timeline" | "connections" | "procedures" | "conversations" | "controls";
 
 export function sourceLabel(item: Pick<MemoryItem, "source">): string {
   return item.source === "conversation" ? "Learned from a conversation" : item.source === "import" ? "Imported" : "Added by you";
@@ -74,6 +73,9 @@ function MemoryForm({
   const [subject, setSubject] = useState(initial?.subject ?? "");
   const [content, setContent] = useState(initial?.content ?? "");
   const [pinned, setPinned] = useState(initial?.pinned ?? false);
+  const [happenedOn, setHappenedOn] = useState(initial?.happened_on ?? "");
+  const initialLinks = (initial?.entities ?? []).map((e) => e.name).join(", ");
+  const [links, setLinks] = useState(initialLinks);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -82,9 +84,16 @@ function MemoryForm({
     setBusy(true);
     setError(null);
     try {
+      const entities = parseEntityNames(links, kind, initial?.entities);
       const saved = initial
-        ? await memory.update(initial.id, { subject, content, pinned })
-        : await memory.create({ kind, subject, content, pinned });
+        ? await memory.update(initial.id, {
+            subject,
+            content,
+            pinned,
+            ...(happenedOn ? { happened_on: happenedOn } : { clear_happened_on: !!initial.happened_on }),
+            ...(links !== initialLinks ? { entities } : {}),
+          })
+        : await memory.create({ kind, subject, content, pinned, happened_on: happenedOn || null, entities });
       onSaved(saved);
     } catch (err) {
       setError(err instanceof ApiError ? err : null);
@@ -135,6 +144,27 @@ function MemoryForm({
           className={inputClass}
         />
       </label>
+      <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
+          Date (optional)
+          <input
+            type="date"
+            value={happenedOn}
+            onChange={(e) => setHappenedOn(e.target.value)}
+            className={cn(inputClass, "h-10")}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-2">
+          People, projects or places (optional)
+          <input
+            value={links}
+            onChange={(e) => setLinks(e.target.value)}
+            maxLength={300}
+            placeholder="e.g. Priya, Delhi"
+            className={cn(inputClass, "h-10")}
+          />
+        </label>
+      </div>
       <label className="flex items-center gap-2 text-sm text-ink-2">
         <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="size-4 accent-[var(--accent)]" />
         Pin: always give this to JARVIS, not only when it seems relevant
@@ -179,10 +209,12 @@ function MemoryCard({
   item,
   onChanged,
   onDelete,
+  onEntity,
 }: {
   item: MemoryItem;
   onChanged: (item: MemoryItem) => void;
   onDelete: (item: MemoryItem) => void;
+  onEntity: (entity: MemoryLink) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -223,9 +255,32 @@ function MemoryCard({
                 <Pin className="size-3" aria-hidden /> Pinned
               </Badge>
             )}
+            {item.happened_on && (
+              <Badge>
+                <CalendarDays className="size-3" aria-hidden /> {dayLabel(item.happened_on)}
+              </Badge>
+            )}
             {!item.embedded && <Badge tone="warning">Keyword search only</Badge>}
           </div>
           <p className="mt-1 text-[15px] text-ink-2">{item.content}</p>
+          {item.entities.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Linked to">
+              {item.entities.map((e) => (
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    onClick={() => onEntity(e)}
+                    className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[12px] text-ink-2 hover:border-accent hover:text-accent"
+                    aria-label={`Show memories linked to ${e.name}`}
+                  >
+                    <Link2 className="size-3" aria-hidden />
+                    {e.name}
+                    {e.relation && <span className="text-muted">· {e.relation}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="mt-1.5 text-[11px] text-muted">
             {item.source === "conversation" && item.source_conversation_id ? (
               <Link href={`/conversations/${item.source_conversation_id}`} className="text-accent hover:underline">
@@ -322,11 +377,31 @@ function StatsStrip({ stats, onReindex }: { stats: MemoryStats; onReindex: () =>
   );
 }
 
-function MemoriesPanel({ onStatsChange }: { onStatsChange: () => void }) {
+function MemoriesPanel({
+  onStatsChange,
+  entity,
+  onEntity,
+}: {
+  onStatsChange: () => void;
+  entity: MemoryLink | null;
+  onEntity: (e: MemoryLink | null) => void;
+}) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<MemoryKind | "all">("all");
+  const [learned, setLearned] = useState<LearnedWindow>("any");
   const q = useDebounced(query.trim());
-  const list = useAsync(() => memory.list({ q, kind: kind === "all" ? null : kind, limit: 200 }), [q, kind]);
+  const list = useAsync(
+    () =>
+      memory.list({
+        q,
+        kind: kind === "all" ? null : kind,
+        entity: entity?.id ?? null,
+        ...learnedRange(learned),
+        limit: 200,
+      }),
+    [q, kind, entity?.id, learned],
+  );
+  const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [toDelete, setToDelete] = useState<MemoryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -375,6 +450,16 @@ function MemoriesPanel({ onStatsChange }: { onStatsChange: () => void }) {
             ))}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-[12px] text-muted">
+          Learned
+          <select value={learned} onChange={(e) => setLearned(e.target.value as LearnedWindow)} className={cn(inputClass, "h-10 w-40")}>
+            <option value="any">Any time</option>
+            <option value="week">In the last 7 days</option>
+            <option value="month">In the last 30 days</option>
+            <option value="year">In the last year</option>
+            <option value="older">Over a year ago</option>
+          </select>
+        </label>
         {!adding && (
           <Button onClick={() => setAdding(true)}>
             <Plus className="size-4" aria-hidden /> Add memory
@@ -382,13 +467,29 @@ function MemoriesPanel({ onStatsChange }: { onStatsChange: () => void }) {
         )}
       </div>
 
+      {entity && (
+        <p className="flex items-center gap-2 text-sm text-ink-2">
+          Showing memories linked to <strong className="text-ink">{entity.name}</strong>
+          <Button variant="ghost" className="h-7 px-2" onClick={() => onEntity(null)} aria-label={`Stop filtering by ${entity.name}`}>
+            <X className="size-4" aria-hidden />
+          </Button>
+        </p>
+      )}
+      {notice && (
+        <p className="rounded-[var(--radius-md)] border border-border bg-surface/60 px-3.5 py-2.5 text-sm text-ink-2">{notice}</p>
+      )}
       {adding && (
         <Panel className="p-4">
           <MemoryForm
             onCancel={() => setAdding(false)}
             onSaved={(item) => {
               setAdding(false);
-              setAnnounce(`Remembered “${item.subject}”.`);
+              const msg =
+                item.outcome === "duplicate"
+                  ? `Already remembered as “${item.subject}”: nothing new was stored.`
+                  : `Remembered “${item.subject}”.`;
+              setAnnounce(msg);
+              setNotice(item.outcome === "duplicate" ? msg : null);
               void refresh();
             }}
           />
@@ -404,9 +505,9 @@ function MemoriesPanel({ onStatsChange }: { onStatsChange: () => void }) {
       {list.status === "error" && <Alert requestId={list.error.problem.request_id}>{list.error.problem.detail}</Alert>}
       {list.status === "ready" &&
         (list.data.items.length === 0 ? (
-          q || kind !== "all" ? (
+          q || kind !== "all" || entity || learned !== "any" ? (
             <EmptyState icon={<Search className="size-6" aria-hidden />} title="No matching memories">
-              Nothing relevant to “{q || KIND_LABELS[kind as MemoryKind]}”. Try other words.
+              Nothing matches these filters. Try other words or clear a filter.
             </EmptyState>
           ) : (
             <EmptyState icon={<Brain className="size-6" aria-hidden />} title="JARVIS doesn’t remember anything yet">
@@ -425,6 +526,7 @@ function MemoriesPanel({ onStatsChange }: { onStatsChange: () => void }) {
                   key={item.id}
                   item={item}
                   onDelete={setToDelete}
+                  onEntity={onEntity}
                   onChanged={(saved) => {
                     setAnnounce(`Saved “${saved.subject}”.`);
                     void refresh();
@@ -542,6 +644,11 @@ function ConversationsPanel() {
 
 export function MemoryView() {
   const [tab, setTab] = useState<Tab>("memories");
+  const [entity, setEntity] = useState<MemoryLink | null>(null);
+  const showEntity = (e: MemoryLink | null) => {
+    setEntity(e);
+    setTab("memories");
+  };
   const stats = useAsync(() => memory.stats(), []);
 
   return (
@@ -568,6 +675,8 @@ export function MemoryView() {
           onChange={setTab}
           options={[
             { value: "memories", label: "Memories" },
+            { value: "timeline", label: "Timeline" },
+            { value: "connections", label: "Connections" },
             { value: "procedures", label: "Procedures" },
             { value: "conversations", label: "Past conversations" },
             { value: "controls", label: "Controls & backup" },
@@ -575,7 +684,9 @@ export function MemoryView() {
         />
       </div>
 
-      {tab === "memories" && <MemoriesPanel onStatsChange={() => void stats.reload()} />}
+      {tab === "memories" && <MemoriesPanel onStatsChange={() => void stats.reload()} entity={entity} onEntity={showEntity} />}
+      {tab === "timeline" && <TimelinePanel />}
+      {tab === "connections" && <ConnectionsPanel onEntity={showEntity} />}
       {tab === "procedures" && <ProceduresPanel onChange={() => void stats.reload()} icon={<ListChecks className="size-6" aria-hidden />} />}
       {tab === "conversations" && <ConversationsPanel />}
       {tab === "controls" && (

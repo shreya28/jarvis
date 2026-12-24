@@ -4,6 +4,7 @@ Rules that hold everywhere:
 - Memories are never silently overwritten: every change adds a `memory_versions` row with a reason.
 - Sensitive data (passwords, OTPs, PINs, card/account numbers, secrets, long digit strings) is refused.
 - Every item keeps where it came from (manual, a conversation message, or an import).
+- The same content saved again under another label is recognised as a duplicate, not stored twice.
 """
 
 from __future__ import annotations
@@ -14,11 +15,11 @@ import math
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from redis.asyncio import Redis
-from sqlalchemy import Text, cast, func, literal_column, select, update
+from sqlalchemy import Select, Text, cast, delete, func, literal_column, select, update
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,11 +27,21 @@ from jarvis.core.errors import JarvisError
 from jarvis.core.logging import get_logger
 from jarvis.modules.conversations.models import Conversation, Message
 from jarvis.modules.memory.embeddings import Embedder, EmbeddingUnavailable
-from jarvis.modules.memory.models import MEMORY_KINDS, MemoryEmbedding, MemoryItem, MemoryVersion
+from jarvis.modules.memory.models import (
+    ENTITY_TYPES,
+    MEMORY_KINDS,
+    MemoryEmbedding,
+    MemoryEntity,
+    MemoryItem,
+    MemoryLink,
+    MemoryVersion,
+)
 
 log = get_logger(__name__)
 
 MAX_CONTENT = 1000
+MAX_ENTITIES = 6
+_WORDS = re.compile(r"[\w'-]+")
 WORKING_TTL = timedelta(hours=6)
 PROMPT_LIMIT = 8  # memories given to the model per reply
 PINNED_LIMIT = 5
@@ -84,7 +95,83 @@ def embed_text(item: MemoryItem) -> str:
 @dataclass(slots=True)
 class SaveResult:
     item: MemoryItem
-    outcome: str  # created | updated | unchanged
+    outcome: str  # created | updated | unchanged | duplicate
+
+
+@dataclass(slots=True, frozen=True)
+class EntityRef:
+    name: str
+    type: str = "thing"
+    relation: str = ""
+
+
+def _entity_key(name: str) -> str:
+    return " ".join(name.lower().split()).strip(" .,:;!?\"'")[:80]
+
+
+async def link_entities(
+    session: AsyncSession, item: MemoryItem, refs: list[EntityRef], *, replace: bool = False
+) -> list[MemoryLink]:
+    """Attach people/projects/places to an item (creating entities as needed). Sensitive names are skipped."""
+    if replace:
+        await session.execute(delete(MemoryLink).where(MemoryLink.item_id == item.id))
+    existing = {
+        link.entity_id: link
+        for link in (await session.execute(select(MemoryLink).where(MemoryLink.item_id == item.id))).scalars()
+    }
+    out: list[MemoryLink] = []
+    for ref in refs[:MAX_ENTITIES]:
+        key = _entity_key(ref.name)
+        if len(key) < 2 or sensitive_reason(ref.name) or len(existing) >= MAX_ENTITIES:
+            continue
+        etype = ref.type if ref.type in ENTITY_TYPES else "thing"
+        entity = (
+            await session.execute(
+                select(MemoryEntity).where(MemoryEntity.user_id == item.user_id, MemoryEntity.key == key)
+            )
+        ).scalar_one_or_none()
+        if entity is None:
+            name = " ".join(ref.name.split())[:80]
+            entity = MemoryEntity(id=uuid.uuid4(), user_id=item.user_id, name=name, key=key, type=etype)
+            session.add(entity)
+            await session.flush()
+        elif entity.type == "thing" and etype != "thing":
+            entity.type = etype  # learn a more specific type, never downgrade one
+        relation = " ".join(ref.relation.lower().split())[:60]
+        link = existing.get(entity.id)
+        if link is None:
+            link = MemoryLink(item_id=item.id, entity_id=entity.id, relation=relation)
+            session.add(link)
+            existing[entity.id] = link
+        elif relation and not link.relation:
+            link.relation = relation
+        out.append(link)
+    await session.flush()
+    return out
+
+
+async def prune_entities(session: AsyncSession, user_id: uuid.UUID) -> int:
+    """Remove entities no memory refers to any more (after deletes)."""
+    linked = select(MemoryLink.entity_id)
+    result = await session.execute(
+        delete(MemoryEntity).where(MemoryEntity.user_id == user_id, MemoryEntity.id.not_in(linked))
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+async def _find_duplicate(
+    session: AsyncSession, user_id: uuid.UUID, kind: str, content: str
+) -> MemoryItem | None:
+    """Same kind and the same words (ignoring case, spacing and a final full stop) under another label."""
+    norm = " ".join(content.lower().split()).rstrip(".")
+    stored = func.rtrim(func.lower(func.regexp_replace(MemoryItem.content, r"\s+", " ", "g")), ".")
+    return (
+        await session.execute(
+            select(MemoryItem)
+            .where(MemoryItem.user_id == user_id, MemoryItem.kind == kind, stored == norm)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
 
 
 async def save_memory(
@@ -100,8 +187,14 @@ async def save_memory(
     pinned: bool | None = None,
     source_message_id: uuid.UUID | None = None,
     source_conversation_id: uuid.UUID | None = None,
+    happened_on: date | None = None,
+    entities: list[EntityRef] | None = None,
 ) -> SaveResult:
-    """Create the item, or add a new version when the same kind + subject already exists."""
+    """Create the item, or add a new version when the same kind + subject already exists.
+
+    A different subject with exactly the same content (same kind) is a duplicate: nothing new is stored,
+    the existing item is returned (and gains any new entity links).
+    """
     if kind not in MEMORY_KINDS:
         raise ValueError(f"unknown kind {kind!r}")
     subject_n = normalize_subject(subject)
@@ -129,8 +222,20 @@ async def save_memory(
             source_message_id=source_message_id,
             importance=importance if source != "conversation" else None,
             pinned=pinned,
+            happened_on=happened_on,
         )
+        if entities:
+            await link_entities(session, existing, entities)
         return SaveResult(existing, "updated" if changed else "unchanged")
+
+    duplicate = await _find_duplicate(session, user_id, kind, content)
+    if duplicate is not None:
+        if entities:
+            await link_entities(session, duplicate, entities)
+        if pinned and not duplicate.pinned:
+            duplicate.pinned = True
+            await session.flush()
+        return SaveResult(duplicate, "duplicate")
 
     item = MemoryItem(
         id=uuid.uuid4(),
@@ -143,6 +248,7 @@ async def save_memory(
         source=source,
         source_message_id=source_message_id,
         source_conversation_id=source_conversation_id,
+        happened_on=happened_on,
         version=1,
     )
     session.add(item)
@@ -158,6 +264,8 @@ async def save_memory(
         )
     )
     await session.flush()
+    if entities:
+        await link_entities(session, item, entities)
     return SaveResult(item, "created")
 
 
@@ -172,6 +280,8 @@ async def revise_memory(
     source_message_id: uuid.UUID | None = None,
     importance: int | None = None,
     pinned: bool | None = None,
+    happened_on: date | None = None,
+    clear_happened_on: bool = False,
 ) -> bool:
     """Apply changes. Content/subject changes add a version; returns True when anything changed."""
     changed = False
@@ -203,6 +313,10 @@ async def revise_memory(
         changed = True
     if pinned is not None and pinned != item.pinned:
         item.pinned = pinned
+        changed = True
+    new_date = None if clear_happened_on else (happened_on or item.happened_on)
+    if new_date != item.happened_on:
+        item.happened_on = new_date
         changed = True
     if changed:
         item.updated_at = datetime.now(UTC)
@@ -256,6 +370,41 @@ async def embed_pending(
 
 
 @dataclass(slots=True)
+class Filters:
+    """Narrowing that applies to listing and search alike.
+
+    learned_*: when JARVIS was told (the item's first version). happened_*: the date the memory is about.
+    entity_ids: memories linked to all of these people/projects/places.
+    """
+
+    entity_ids: list[uuid.UUID] = field(default_factory=list)
+    learned_from: datetime | None = None
+    learned_to: datetime | None = None
+    happened_from: date | None = None
+    happened_to: date | None = None
+
+
+def apply_filters(stmt: Select[Any], f: Filters | None) -> Select[Any]:
+    if f is None:
+        return stmt
+    for entity_id in f.entity_ids:
+        stmt = stmt.where(
+            select(MemoryLink.item_id)
+            .where(MemoryLink.item_id == MemoryItem.id, MemoryLink.entity_id == entity_id)
+            .exists()
+        )
+    if f.learned_from:
+        stmt = stmt.where(MemoryItem.created_at >= f.learned_from)
+    if f.learned_to:
+        stmt = stmt.where(MemoryItem.created_at < f.learned_to)
+    if f.happened_from:
+        stmt = stmt.where(MemoryItem.happened_on >= f.happened_from)
+    if f.happened_to:
+        stmt = stmt.where(MemoryItem.happened_on <= f.happened_to)
+    return stmt
+
+
+@dataclass(slots=True)
 class Hit:
     item: MemoryItem
     score: float
@@ -278,11 +427,12 @@ async def search_memories(
     limit: int = 10,
     kinds: list[str] | None = None,
     mode: str = "hybrid",  # hybrid | text | vector (the last two exist for the benchmark)
+    filters: Filters | None = None,
 ) -> list[Hit]:
     query = query.strip()
     if not query:
         return []
-    base = select(MemoryItem).where(MemoryItem.user_id == user_id)
+    base = apply_filters(select(MemoryItem).where(MemoryItem.user_id == user_id), filters)
     if kinds:
         base = base.where(MemoryItem.kind.in_(kinds))
     hits: dict[uuid.UUID, Hit] = {}
@@ -390,6 +540,13 @@ async def recall_for_reply(
             break
         chosen.setdefault(hit.item.id, hit.item)
 
+    # Entity-based: a person/project/place named in the message brings its memories along.
+    if len(chosen) < PROMPT_LIMIT:
+        for item in await items_for_named_entities(session, user_id, message, limit=PROMPT_LIMIT):
+            if len(chosen) >= PROMPT_LIMIT:
+                break
+            chosen.setdefault(item.id, item)
+
     if redis is not None and len(chosen) < PROMPT_LIMIT:
         try:
             previous = (await working_memory(redis, conversation_id))["recalled"]
@@ -429,10 +586,42 @@ async def recall_for_reply(
     return items
 
 
+async def items_for_named_entities(
+    session: AsyncSession, user_id: uuid.UUID, text: str, *, limit: int
+) -> list[MemoryItem]:
+    words = " " + " ".join(_WORDS.findall(text.lower())) + " "
+    entities = [
+        e
+        for e in (
+            await session.execute(select(MemoryEntity).where(MemoryEntity.user_id == user_id).limit(500))
+        ).scalars()
+        if f" {e.key} " in words
+    ]
+    if not entities:
+        return []
+    return list(
+        (
+            await session.execute(
+                select(MemoryItem)
+                .join(MemoryLink, MemoryLink.item_id == MemoryItem.id)
+                .where(MemoryLink.entity_id.in_([e.id for e in entities]))
+                .order_by(MemoryItem.importance.desc(), MemoryItem.updated_at.desc())
+                .limit(limit)
+            )
+        )
+        .scalars()
+        .unique()
+    )
+
+
 def memory_prompt(items: list[MemoryItem]) -> str:
     if not items:
         return ""
-    lines = [f"- ({i.kind}) {i.subject}: {i.content}" for i in items]
+    lines = [
+        f"- ({i.kind}) {i.subject}: {i.content}"
+        + (f" [date: {i.happened_on.isoformat()}]" if i.happened_on else "")
+        for i in items
+    ]
     return (
         "\n\nThings you remember about the owner (from your long-term memory; use them when relevant, "
         "do not recite them unprompted, and say so if they seem out of date):\n" + "\n".join(lines)

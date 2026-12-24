@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -91,6 +91,9 @@ EngineEvent = Started | FellBack | Text | ToolStarted | ToolFinished | Completed
 ClientFactory = Callable[[str], OpenAICompatClient]
 
 
+ToolRunner = Callable[[str, str, str], Awaitable[tuple[bool, dict[str, Any]]]]  # (call_id, name, args)
+
+
 def default_client_factory(settings: Settings) -> ClientFactory:
     specs = provider_specs(settings)
 
@@ -117,14 +120,24 @@ async def run_turn(
     model_chain: list[str],
     tool_ctx: ToolContext | None,
     client_factory: ClientFactory | None = None,
+    tools_override: list[dict[str, Any]] | None = None,
+    tool_runner: ToolRunner | None = None,
 ) -> AsyncIterator[EngineEvent]:
+    """Stream one model turn, running tool calls between rounds.
+
+    Chat passes only `tool_ctx` (read-only L1 tools). Agents pass their own tool schemas and a runner that
+    sends every call through the permission gateway.
+    """
     factory = client_factory or default_client_factory(settings)
     started = time.perf_counter()
 
     def elapsed() -> int:
         return int((time.perf_counter() - started) * 1000)
 
-    tools = tool_schemas() if tool_ctx is not None else None
+    tools = (
+        (tools_override if tools_override is not None else tool_schemas()) if tool_ctx is not None else None
+    )
+    tools = tools or None
 
     chain = list(dict.fromkeys(model_chain))  # de-duplicate, keep order
     if not chain:
@@ -218,7 +231,10 @@ async def run_turn(
             )
             for call in finish.tool_calls:
                 yield ToolStarted(call.id, call.name, call.arguments)
-                ok, result = await run_tool(tool_ctx, call.name, call.arguments)
+                if tool_runner is not None:
+                    ok, result = await tool_runner(call.id, call.name, call.arguments)
+                else:
+                    ok, result = await run_tool(tool_ctx, call.name, call.arguments)
                 trace.append({"id": call.id, "name": call.name, "arguments": call.arguments, "ok": ok})
                 yield ToolFinished(call.id, call.name, ok, result)
                 convo.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})

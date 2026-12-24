@@ -18,7 +18,7 @@ _Last updated: 2026-12-24_
 | 2 | Visual foundation | ✅ Complete | [PHASE_02](PHASE_02.md) |
 | 3 | Conversational engine | ✅ Complete | [PHASE_03](PHASE_03.md) · cloud providers built, activate with your keys |
 | 4 | Voice | ✅ Complete | [PHASE_04](PHASE_04.md) · local engines, no keys |
-| 5 | Long-term memory | ✅ Complete | [PHASE_05](PHASE_05.md) · local embeddings, tested backups |
+| 5 | Long-term memory | ✅ Complete (with 5.1) | [PHASE_05](PHASE_05.md) · local embeddings, tested backups; 5.1 added dates, knowledge graph, timeline, temporal/entity retrieval after the 0.5.0 report overstated completeness |
 | 6 | Multi-agent orchestration | ⏳ Next | |
 | 7 | Reliability | Pending | |
 | 8 | Collaborative workspace | Pending | |
@@ -38,9 +38,11 @@ _Last updated: 2026-12-24_
 
 | Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| API (pytest, incl. live local model, voice and backup) | 139 | 139 | 0 | 0 |
-| Web (vitest) | 41 | 41 | 0 | 0 |
-| E2E (Playwright + axe, desktop + mobile) | 65 | 63 | 0 | 2 (by design) |
+| API (pytest, not live) | 146 | 146 | 0 | 0 |
+| API live (local model, voice, backup), last run Phase 5 | 3 | 3 | 0 | 0 |
+| Web (vitest) | 48 | 48 | 0 | 0 |
+| E2E (Playwright + axe), full suite last run Phase 5 | 65 | 63 | 0 | 2 (by design) |
+| E2E memory spec after 5.1 | 9 | 9 | 0 | 0 |
 | Web build | 1 | 1 | 0 | 0 |
 
 ## Known defects

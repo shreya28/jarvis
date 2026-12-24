@@ -7,12 +7,12 @@ import binascii
 import json
 import uuid
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import CursorResult, delete, func, select
+from sqlalchemy import CursorResult, DateTime, delete, func, select
 
 from jarvis.core.deps import CurrentUser, SessionDep, get_rate_limiter
 from jarvis.core.errors import NotFound, RateLimited
@@ -24,7 +24,9 @@ from jarvis.modules.memory.embeddings import Embedder
 from jarvis.modules.memory.models import (
     MEMORY_KINDS,
     MemoryEmbedding,
+    MemoryEntity,
     MemoryItem,
+    MemoryLink,
     MemoryVersion,
     Procedure,
     ProcedureVersion,
@@ -32,7 +34,12 @@ from jarvis.modules.memory.models import (
 from jarvis.modules.memory.procedures import save_procedure
 from jarvis.modules.memory.service import (
     MAX_CONTENT,
+    EntityRef,
+    Filters,
+    apply_filters,
     embed_pending,
+    link_entities,
+    prune_entities,
     revise_memory,
     save_memory,
     search_episodes,
@@ -43,7 +50,10 @@ from jarvis.modules.memory.service import (
 router = APIRouter(prefix="/memory", tags=["memory"])
 log = get_logger(__name__)
 
-Kind = Literal["fact", "preference", "person", "project", "event", "other"]
+Kind = Literal[
+    "fact", "preference", "person", "project", "decision", "goal", "date", "config", "event", "other"
+]
+EntityType = Literal["person", "project", "place", "organisation", "thing"]
 MAX_IMPORT_BYTES = 20 * 1024 * 1024
 FORGET_ALL_PHRASE = "DELETE ALL MEMORIES"
 
@@ -53,6 +63,21 @@ def _embedder(request: Request) -> Embedder:
 
 
 # --------------------------------------------------------------------------------------- schemas
+
+
+class EntityIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=2, max_length=80)
+    type: EntityType = "thing"
+    relation: str = Field(default="", max_length=60)
+
+
+class LinkOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    type: str
+    relation: str
 
 
 class ItemOut(BaseModel):
@@ -67,14 +92,17 @@ class ItemOut(BaseModel):
     source: str
     source_conversation_id: uuid.UUID | None
     source_message_id: uuid.UUID | None
+    happened_on: date | None
     version: int
     use_count: int
     last_used_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    entities: list[LinkOut] = []
     embedded: bool = False
     score: float | None = None
     reasons: list[str] = []
+    outcome: str | None = None  # on save: created | updated | unchanged | duplicate
 
 
 class VersionOut(BaseModel):
@@ -101,6 +129,8 @@ class ItemCreate(BaseModel):
     content: str = Field(min_length=1, max_length=MAX_CONTENT)
     importance: int = Field(default=3, ge=1, le=5)
     pinned: bool = False
+    happened_on: date | None = None
+    entities: list[EntityIn] = Field(default_factory=list, max_length=6)
 
 
 class ItemPatch(BaseModel):
@@ -110,6 +140,9 @@ class ItemPatch(BaseModel):
     content: str | None = Field(default=None, min_length=1, max_length=MAX_CONTENT)
     importance: int | None = Field(default=None, ge=1, le=5)
     pinned: bool | None = None
+    happened_on: date | None = None
+    clear_happened_on: bool = False
+    entities: list[EntityIn] | None = Field(default=None, max_length=6)  # replaces all links when given
 
 
 class ItemList(BaseModel):
@@ -200,6 +233,42 @@ class ImportOut(BaseModel):
     procedures: int
 
 
+class EntityOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    type: str
+    memories: int
+
+
+class GraphEdge(BaseModel):
+    source: str  # "you" or an entity id
+    target: str
+    label: str
+    item_id: uuid.UUID
+
+
+class GraphOut(BaseModel):
+    nodes: list[EntityOut]
+    edges: list[GraphEdge]
+
+
+class TimelineEntry(BaseModel):
+    at: datetime
+    event: Literal["added", "changed", "happened"]
+    item_id: uuid.UUID
+    kind: str
+    subject: str
+    content: str
+    version: int
+    reason: str
+    source: str
+
+
+class TimelineOut(BaseModel):
+    entries: list[TimelineEntry]
+    next_before: datetime | None
+
+
 class ForgetAllIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -216,21 +285,40 @@ async def _owned_item(session: SessionDep, user_id: uuid.UUID, item_id: uuid.UUI
     return item
 
 
-async def _embedded_ids(session: SessionDep, items: list[MemoryItem]) -> set[uuid.UUID]:
+class _Ctx:
+    def __init__(self, embedded: set[uuid.UUID], links: dict[uuid.UUID, list[LinkOut]]) -> None:
+        self.embedded = embedded
+        self.links = links
+
+
+async def _context(session: SessionDep, items: list[MemoryItem]) -> _Ctx:
+    """Which items have an up-to-date embedding, and the entities each one links to."""
     if not items:
-        return set()
+        return _Ctx(set(), {})
+    ids = [i.id for i in items]
     rows = await session.execute(
         select(MemoryEmbedding.item_id, MemoryEmbedding.content_version).where(
-            MemoryEmbedding.item_id.in_([i.id for i in items])
+            MemoryEmbedding.item_id.in_(ids)
         )
     )
     versions = {i.id: i.version for i in items}
-    return {item_id for item_id, v in rows if versions.get(item_id) == v}
+    links: dict[uuid.UUID, list[LinkOut]] = {}
+    for link, entity in await session.execute(
+        select(MemoryLink, MemoryEntity)
+        .join(MemoryEntity, MemoryEntity.id == MemoryLink.entity_id)
+        .where(MemoryLink.item_id.in_(ids))
+        .order_by(MemoryEntity.name)
+    ):
+        links.setdefault(link.item_id, []).append(
+            LinkOut(id=entity.id, name=entity.name, type=entity.type, relation=link.relation)
+        )
+    return _Ctx({item_id for item_id, v in rows if versions.get(item_id) == v}, links)
 
 
-def _out(item: MemoryItem, embedded: set[uuid.UUID], **extra: Any) -> ItemOut:
+def _out(item: MemoryItem, ctx: _Ctx, **extra: Any) -> ItemOut:
     out = ItemOut.model_validate(item)
-    out.embedded = item.id in embedded
+    out.embedded = item.id in ctx.embedded
+    out.entities = ctx.links.get(item.id, [])
     for k, v in extra.items():
         setattr(out, k, v)
     return out
@@ -240,6 +328,14 @@ async def _try_embed(request: Request, session: SessionDep, user_id: uuid.UUID) 
     """Best effort: if the embedding model is down, the item is embedded later by reindex or the next save."""
     await embed_pending(session, _embedder(request), user_id, limit=8)
     await session.commit()
+
+
+def _day_start(d: date | None) -> datetime | None:
+    return datetime.combine(d, time.min, tzinfo=UTC) if d else None
+
+
+def _refs(entities: list[EntityIn]) -> list[EntityRef]:
+    return [EntityRef(e.name, e.type, e.relation) for e in entities]
 
 
 # ------------------------------------------------------------------------------------------- items
@@ -253,21 +349,40 @@ async def list_items(
     q: Annotated[str | None, Query(max_length=300)] = None,
     kind: Annotated[list[Kind] | None, Query()] = None,
     pinned: bool | None = None,
+    entity: Annotated[list[uuid.UUID] | None, Query(max_length=5)] = None,
+    learned_from: date | None = None,
+    learned_to: date | None = None,
+    happened_from: date | None = None,
+    happened_to: date | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ItemList:
+    """List or search (dates inclusive). learned = when JARVIS was told; happened = the date it is about."""
+    filters = Filters(
+        entity_ids=list(entity or []),
+        learned_from=_day_start(learned_from),
+        learned_to=_day_start(learned_to + timedelta(days=1)) if learned_to else None,
+        happened_from=happened_from,
+        happened_to=happened_to,
+    )
     if q and q.strip():
         hits = await search_memories(
-            session, _embedder(request), user.id, q, limit=limit, kinds=list(kind) if kind else None
+            session,
+            _embedder(request),
+            user.id,
+            q,
+            limit=limit,
+            kinds=list(kind) if kind else None,
+            filters=filters,
         )
         if pinned is not None:
             hits = [h for h in hits if h.item.pinned == pinned]
-        embedded = await _embedded_ids(session, [h.item for h in hits])
+        embedded = await _context(session, [h.item for h in hits])
         return ItemList(
             items=[_out(h.item, embedded, score=round(h.score, 4), reasons=h.reasons) for h in hits],
             total=len(hits),
         )
-    stmt = select(MemoryItem).where(MemoryItem.user_id == user.id)
+    stmt = apply_filters(select(MemoryItem).where(MemoryItem.user_id == user.id), filters)
     if kind:
         stmt = stmt.where(MemoryItem.kind.in_(kind))
     if pinned is not None:
@@ -282,7 +397,7 @@ async def list_items(
             )
         ).scalars()
     )
-    embedded = await _embedded_ids(session, items)
+    embedded = await _context(session, items)
     return ItemList(items=[_out(i, embedded) for i in items], total=int(total))
 
 
@@ -298,12 +413,14 @@ async def create_item(body: ItemCreate, request: Request, user: CurrentUser, ses
         pinned=True if body.pinned else None,  # re-saving never silently unpins
         source="manual",
         reason="Added by you",
+        happened_on=body.happened_on,
+        entities=_refs(body.entities),
     )
     audit.record(session, "memory.saved", user.id, outcome=result.outcome, kind=body.kind)
     await session.commit()
     await _try_embed(request, session, user.id)
     await session.refresh(result.item)
-    return _out(result.item, await _embedded_ids(session, [result.item]))
+    return _out(result.item, await _context(session, [result.item]), outcome=result.outcome)
 
 
 @router.get("/items/{item_id}", response_model=ItemDetail)
@@ -316,7 +433,7 @@ async def get_item(item_id: uuid.UUID, user: CurrentUser, session: SessionDep) -
             .order_by(MemoryVersion.version.desc())
         )
     ).scalars()
-    base = _out(item, await _embedded_ids(session, [item]))
+    base = _out(item, await _context(session, [item]))
     return ItemDetail(**base.model_dump(), versions=[VersionOut.model_validate(v) for v in versions])
 
 
@@ -333,9 +450,15 @@ async def update_item(
             subject=body.subject,
             importance=body.importance,
             pinned=body.pinned,
+            happened_on=body.happened_on,
+            clear_happened_on=body.clear_happened_on,
             reason="Edited by you",
             source="manual",
         )
+        if body.entities is not None:
+            await link_entities(session, item, _refs(body.entities), replace=True)
+            await prune_entities(session, user.id)
+            changed = True
     except ValueError as exc:
         from fastapi.exceptions import RequestValidationError
 
@@ -346,7 +469,7 @@ async def update_item(
     if changed:
         await _try_embed(request, session, user.id)
     await session.refresh(item)
-    return _out(item, await _embedded_ids(session, [item]))
+    return _out(item, await _context(session, [item]))
 
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -354,6 +477,8 @@ async def delete_item(item_id: uuid.UUID, user: CurrentUser, session: SessionDep
     """Permanent: the item, its history and its embedding are erased."""
     item = await _owned_item(session, user.id, item_id)
     await session.delete(item)
+    await session.flush()
+    await prune_entities(session, user.id)
     audit.record(session, "memory.deleted", user.id, item_id=str(item_id))
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -380,12 +505,130 @@ async def forget_all(body: ForgetAllIn, user: CurrentUser, session: SessionDep) 
     procs = cast(
         CursorResult[Any], await session.execute(delete(Procedure).where(Procedure.user_id == user.id))
     ).rowcount
+    await session.execute(delete(MemoryEntity).where(MemoryEntity.user_id == user.id))
     audit.record(session, "memory.forgot_all", user.id, memories=items, procedures=procs)
     await session.commit()
     return {"memories": int(items or 0), "procedures": int(procs or 0)}
 
 
 # ------------------------------------------------------------------------------- status and search
+
+
+@router.get("/entities", response_model=list[EntityOut])
+async def list_entities(user: CurrentUser, session: SessionDep) -> list[EntityOut]:
+    rows = await session.execute(
+        select(MemoryEntity, func.count(MemoryLink.item_id))
+        .join(MemoryLink, MemoryLink.entity_id == MemoryEntity.id)
+        .where(MemoryEntity.user_id == user.id)
+        .group_by(MemoryEntity.id)
+        .order_by(func.count(MemoryLink.item_id).desc(), MemoryEntity.name)
+        .limit(500)
+    )
+    return [EntityOut(id=e.id, name=e.name, type=e.type, memories=int(n)) for e, n in rows]
+
+
+@router.get("/graph", response_model=GraphOut)
+async def graph(user: CurrentUser, session: SessionDep) -> GraphOut:
+    """Who and what the owner's memories connect. Edges: you → entity (the relation, e.g. "sister"), and
+    entity ↔ entity when one memory mentions both (labelled with that memory's subject)."""
+    nodes = await list_entities(user, session)
+    rows = (
+        await session.execute(
+            select(MemoryLink, MemoryItem.subject)
+            .join(MemoryItem, MemoryItem.id == MemoryLink.item_id)
+            .where(MemoryItem.user_id == user.id)
+            .order_by(MemoryItem.updated_at.desc())
+            .limit(2000)
+        )
+    ).all()
+    by_item: dict[uuid.UUID, list[tuple[MemoryLink, str]]] = {}
+    relations: dict[str, set[str]] = {}
+    for link, subject in rows:
+        by_item.setdefault(link.item_id, []).append((link, subject))
+    # you → entity: a stated relation ("sister") wins over the subject of a memory that merely mentions it.
+    mine: dict[str, GraphEdge] = {}
+    for item_id, links in by_item.items():
+        for link, subject in links:
+            key = str(link.entity_id)
+            current = mine.get(key)
+            if current is None or (link.relation and current.label not in relations.get(key, set())):
+                mine[key] = GraphEdge(
+                    source="you", target=key, label=link.relation or subject, item_id=item_id
+                )
+            if link.relation:
+                relations.setdefault(key, set()).add(link.relation)
+    edges: list[GraphEdge] = list(mine.values())
+    seen: set[tuple[str, str]] = set()
+    for item_id, links in by_item.items():
+        for i, (a, subject) in enumerate(links):
+            for b, _ in links[i + 1 :]:
+                lo, hi = sorted((str(a.entity_id), str(b.entity_id)))
+                pair = (lo, hi)
+                if pair not in seen:
+                    seen.add(pair)
+                    edges.append(GraphEdge(source=pair[0], target=pair[1], label=subject, item_id=item_id))
+    return GraphOut(nodes=nodes, edges=edges)
+
+
+@router.get("/timeline", response_model=TimelineOut)
+async def timeline(
+    user: CurrentUser,
+    session: SessionDep,
+    before: datetime | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> TimelineOut:
+    """Newest first: when each memory was added or changed (from its history), and the dates memories are
+    about ("happened"). Page with `next_before`."""
+    cutoff = before or datetime.now(UTC) + timedelta(days=36500)
+    versions = (
+        await session.execute(
+            select(MemoryVersion, MemoryItem)
+            .join(MemoryItem, MemoryItem.id == MemoryVersion.item_id)
+            .where(MemoryItem.user_id == user.id, MemoryVersion.created_at < cutoff)
+            .order_by(MemoryVersion.created_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    happened_at = func.cast(MemoryItem.happened_on, DateTime(timezone=True))
+    dated = (
+        await session.execute(
+            select(MemoryItem)
+            .where(MemoryItem.user_id == user.id, MemoryItem.happened_on.is_not(None), happened_at < cutoff)
+            .order_by(MemoryItem.happened_on.desc())
+            .limit(limit)
+        )
+    ).scalars()
+    entries = [
+        TimelineEntry(
+            at=v.created_at,
+            event="added" if v.version == 1 else "changed",
+            item_id=item.id,
+            kind=item.kind,
+            subject=v.subject,
+            content=v.content,
+            version=v.version,
+            reason=v.reason,
+            source=v.source,
+        )
+        for v, item in versions
+    ] + [
+        TimelineEntry(
+            at=datetime.combine(item.happened_on, time.min, tzinfo=UTC),
+            event="happened",
+            item_id=item.id,
+            kind=item.kind,
+            subject=item.subject,
+            content=item.content,
+            version=item.version,
+            reason="",
+            source=item.source,
+        )
+        for item in dated
+        if item.happened_on
+    ]
+    entries.sort(key=lambda e: e.at, reverse=True)
+    entries = entries[:limit]
+    return TimelineOut(entries=entries, next_before=entries[-1].at if len(entries) == limit else None)
 
 
 @router.get("/stats", response_model=Stats)
@@ -481,7 +724,7 @@ async def working(
         if ids
         else []
     )
-    embedded = await _embedded_ids(session, items)
+    embedded = await _context(session, items)
     return WorkingOut(
         conversation_id=conversation_id,
         recalled=[_out(i, embedded) for i in items],

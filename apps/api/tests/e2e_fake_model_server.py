@@ -80,7 +80,14 @@ class Handler(BaseHTTPRequestHandler):
                 memories = []
                 if found:
                     city = found.group(1).strip()
-                    memories = [{"kind": "fact", "subject": "home city", "content": f"Lives in {city}."}]
+                    memories = [
+                        {
+                            "kind": "fact",
+                            "subject": "home city",
+                            "content": f"Lives in {city}.",
+                            "entities": [{"name": city, "type": "place", "relation": "lives in"}],
+                        }
+                    ]
                 send(chunk({"content": json.dumps({"memories": memories})}))
                 send(chunk({}, "stop"))
             elif "where do i live" in lowered:

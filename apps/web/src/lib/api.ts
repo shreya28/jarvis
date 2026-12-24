@@ -264,8 +264,32 @@ export const sessions = {
 
 // ---------------------------------------------------------------------------------------- memory
 
-export type MemoryKind = "fact" | "preference" | "person" | "project" | "event" | "other";
-export const MEMORY_KINDS: MemoryKind[] = ["fact", "preference", "person", "project", "event", "other"];
+export type MemoryKind =
+  | "fact"
+  | "preference"
+  | "person"
+  | "project"
+  | "decision"
+  | "goal"
+  | "date"
+  | "config"
+  | "event"
+  | "other";
+export const MEMORY_KINDS: MemoryKind[] = [
+  "fact",
+  "preference",
+  "person",
+  "project",
+  "decision",
+  "goal",
+  "date",
+  "config",
+  "event",
+  "other",
+];
+export type EntityType = "person" | "project" | "place" | "organisation" | "thing";
+export type MemoryLink = { id: string; name: string; type: EntityType; relation: string };
+export type EntityInput = { name: string; type?: EntityType; relation?: string };
 
 export type MemoryItem = {
   id: string;
@@ -277,6 +301,9 @@ export type MemoryItem = {
   source: "manual" | "conversation" | "import";
   source_conversation_id: string | null;
   source_message_id: string | null;
+  happened_on: string | null;
+  entities: MemoryLink[];
+  outcome?: "created" | "updated" | "unchanged" | "duplicate" | null;
   version: number;
   use_count: number;
   last_used_at: string | null;
@@ -314,6 +341,33 @@ export type Episode = {
   snippet: string;
   created_at: string;
 };
+export type MemoryEntity = { id: string; name: string; type: EntityType; memories: number };
+export type MemoryGraph = {
+  nodes: MemoryEntity[];
+  edges: { source: string; target: string; label: string; item_id: string }[];
+};
+export type TimelineEntry = {
+  at: string;
+  event: "added" | "changed" | "happened";
+  item_id: string;
+  kind: MemoryKind;
+  subject: string;
+  content: string;
+  version: number;
+  reason: string;
+  source: string;
+};
+export type MemoryFilters = {
+  q?: string;
+  kind?: MemoryKind | null;
+  pinned?: boolean | null;
+  entity?: string | null;
+  learnedFrom?: string | null;
+  learnedTo?: string | null;
+  happenedFrom?: string | null;
+  happenedTo?: string | null;
+  limit?: number;
+};
 export type Procedure = {
   id: string;
   name: string;
@@ -340,13 +394,41 @@ async function bytesToBase64(buf: ArrayBuffer): Promise<string> {
 }
 
 export const memory = {
-  list: (opts: { q?: string; kind?: MemoryKind | null; pinned?: boolean | null; limit?: number } = {}) =>
-    api<MemoryList>(`${M}/items${qs({ q: opts.q, kind: opts.kind, pinned: opts.pinned, limit: opts.limit })}`),
+  list: (f: MemoryFilters = {}) =>
+    api<MemoryList>(
+      `${M}/items${qs({
+        q: f.q,
+        kind: f.kind,
+        pinned: f.pinned,
+        entity: f.entity,
+        learned_from: f.learnedFrom,
+        learned_to: f.learnedTo,
+        happened_from: f.happenedFrom,
+        happened_to: f.happenedTo,
+        limit: f.limit,
+      })}`,
+    ),
   get: (id: string) => api<MemoryDetail>(`${M}/items/${encodeURIComponent(id)}`),
-  create: (body: { kind: MemoryKind; subject: string; content: string; importance?: number; pinned?: boolean }) =>
-    api<MemoryItem>(`${M}/items`, { method: "POST", body: JSON.stringify(body) }),
-  update: (id: string, body: Partial<Pick<MemoryItem, "subject" | "content" | "importance" | "pinned">>) =>
-    api<MemoryItem>(`${M}/items/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  create: (body: {
+    kind: MemoryKind;
+    subject: string;
+    content: string;
+    importance?: number;
+    pinned?: boolean;
+    happened_on?: string | null;
+    entities?: EntityInput[];
+  }) => api<MemoryItem>(`${M}/items`, { method: "POST", body: JSON.stringify(body) }),
+  update: (
+    id: string,
+    body: Partial<Pick<MemoryItem, "subject" | "content" | "importance" | "pinned" | "happened_on">> & {
+      clear_happened_on?: boolean;
+      entities?: EntityInput[];
+    },
+  ) => api<MemoryItem>(`${M}/items/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+  entities: () => api<MemoryEntity[]>(`${M}/entities`),
+  graph: () => api<MemoryGraph>(`${M}/graph`),
+  timeline: (before?: string | null) =>
+    api<{ entries: TimelineEntry[]; next_before: string | null }>(`${M}/timeline${qs({ before, limit: 50 })}`),
   remove: (id: string) => api<void>(`${M}/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
   stats: () => api<MemoryStats>(`${M}/stats`),
   reindex: () => api<{ embedded: number }>(`${M}/reindex`, { method: "POST" }),

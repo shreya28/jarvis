@@ -8,12 +8,13 @@ memory, including the sensitive-data filter.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import uuid
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from jarvis.core.config import Settings
 from jarvis.core.logging import get_logger
@@ -21,7 +22,13 @@ from jarvis.db.session import Database
 from jarvis.modules.audit import service as audit
 from jarvis.modules.llm import engine
 from jarvis.modules.memory.embeddings import Embedder
-from jarvis.modules.memory.service import SensitiveData, embed_pending, save_memory, sensitive_reason
+from jarvis.modules.memory.service import (
+    EntityRef,
+    SensitiveData,
+    embed_pending,
+    save_memory,
+    sensitive_reason,
+)
 
 log = get_logger(__name__)
 
@@ -34,10 +41,17 @@ _SELF = re.compile(
 )
 
 EXTRACT_PROMPT = """You extract durable facts about the user from ONE message they wrote.
-Return ONLY JSON: {"memories": [{"kind": "...", "subject": "...", "content": "...", "importance": 1-5}]}
+Return ONLY JSON: {"memories": [{"kind": "...", "subject": "...", "content": "...", "importance": 1-5,
+"date": "YYYY-MM-DD or null", "entities": [{"name": "...", "type": "...", "relation": "..."}]}]}
 
 Rules:
-- kind is one of: fact, preference, person, project, event, other.
+- kind is one of: fact, preference, person, project, decision, goal, date, config, event, other.
+  decision = something the user decided; goal = something they want to achieve; date = an important
+  date (birthday, anniversary, deadline); config = a technical setup or setting they use.
+- date: only when the message states a specific calendar date the memory is about, else null.
+- entities: named people, projects, places or organisations in the memory (type: person, project, place,
+  organisation or thing), with relation = how the user relates to it in 1-3 words, e.g. "sister",
+  "works on", "lives in". Use [] when there are none.
 - subject is a short lower-case label for WHAT the fact is about (2-5 words), e.g. "home city",
   "favourite cuisine", "sister", "current project". Reuse the most natural label so a later change of the
   same fact gets the same subject.
@@ -49,11 +63,45 @@ Rules:
 """
 
 
+class CandidateEntity(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    type: Literal["person", "project", "place", "organisation", "thing"] = "thing"
+    relation: str = Field(default="", max_length=60)
+
+
 class Candidate(BaseModel):
-    kind: Literal["fact", "preference", "person", "project", "event", "other"]
+    kind: Literal[
+        "fact", "preference", "person", "project", "decision", "goal", "date", "config", "event", "other"
+    ]
     subject: str = Field(min_length=2, max_length=60)
     content: str = Field(min_length=3, max_length=300)
     importance: int = Field(default=3, ge=1, le=5)
+    date: dt.date | None = None
+    entities: list[CandidateEntity] = Field(default_factory=list)
+
+    @field_validator("date", mode="before")
+    @classmethod
+    def _lenient_date(cls, v: Any) -> Any:
+        # Small models write "null", "", "unknown" or a partial date: treat anything unparseable as none.
+        if isinstance(v, str):
+            try:
+                return dt.date.fromisoformat(v.strip())
+            except ValueError:
+                return None
+        return v
+
+    @field_validator("entities", mode="before")
+    @classmethod
+    def _valid_entities(cls, v: Any) -> Any:
+        if not isinstance(v, list):
+            return []
+        out = []
+        for e in v[:6]:
+            try:
+                out.append(CandidateEntity.model_validate(e))
+            except ValidationError:
+                continue
+        return out
 
 
 def worth_extracting(text: str) -> bool:
@@ -128,10 +176,12 @@ async def extract_and_save(
                     reason="Learned from conversation",
                     source_message_id=message_id,
                     source_conversation_id=conversation_id,
+                    happened_on=c.date,
+                    entities=[EntityRef(e.name, e.type, e.relation) for e in c.entities],
                 )
             except (SensitiveData, ValueError):
                 continue
-            if result.outcome != "unchanged":
+            if result.outcome not in ("unchanged", "duplicate"):
                 learned.append(
                     {
                         "id": str(result.item.id),

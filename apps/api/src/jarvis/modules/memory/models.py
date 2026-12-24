@@ -6,19 +6,23 @@ uses a generated `tsvector` column.
 
 Procedural layer: `procedures` (named, versioned step lists) with history in `procedure_versions`.
 
+Knowledge graph: `memory_entities` (people, projects, places, organisations, things the owner mentions) linked
+to memory items through `memory_links`, each link carrying the relation ("sister", "works on", "lives in").
+
 Working memory lives in Redis (see service.py); episodic memory is the existing conversations/messages.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     Computed,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -35,7 +39,19 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jarvis.db.base import Base
 
 EMBEDDING_DIM = 768  # nomic-embed-text v1.5
-MEMORY_KINDS = ("fact", "preference", "person", "project", "event", "other")
+MEMORY_KINDS = (
+    "fact",
+    "preference",
+    "person",
+    "project",
+    "decision",
+    "goal",
+    "date",
+    "config",
+    "event",
+    "other",
+)
+ENTITY_TYPES = ("person", "project", "place", "organisation", "thing")
 
 
 def _now() -> Any:
@@ -48,6 +64,7 @@ class MemoryItem(Base):
         UniqueConstraint("user_id", "kind", "subject", name="uq_memory_items_user_kind_subject"),
         Index("ix_memory_items_search", "search", postgresql_using="gin"),
         Index("ix_memory_items_user_updated", "user_id", "updated_at"),
+        Index("ix_memory_items_user_happened", "user_id", "happened_on"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -66,6 +83,8 @@ class MemoryItem(Base):
     source_conversation_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="SET NULL")
     )
+    # When the thing itself happened or happens (a birthday, a decision, an event); None for timeless facts.
+    happened_on: Mapped[date | None] = mapped_column(Date)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     use_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -145,3 +164,30 @@ class ProcedureVersion(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     steps: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = _now()
+
+
+class MemoryEntity(Base):
+    __tablename__ = "memory_entities"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_memory_entities_user_key"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)  # as written, e.g. "Priya"
+    key: Mapped[str] = mapped_column(String(80), nullable=False)  # lower-case, for matching
+    type: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = _now()
+
+
+class MemoryLink(Base):
+    __tablename__ = "memory_links"
+    __table_args__ = (Index("ix_memory_links_entity", "entity_id"),)
+
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("memory_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    entity_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("memory_entities.id", ondelete="CASCADE"), primary_key=True
+    )
+    relation: Mapped[str] = mapped_column(String(60), nullable=False, default="")

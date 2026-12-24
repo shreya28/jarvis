@@ -49,7 +49,11 @@ $started = @()
 try {
     $fakeProc = Start-Process -FilePath $py -ArgumentList "tests\e2e_fake_model_server.py", "11500" -WorkingDirectory $api -PassThru -WindowStyle Hidden
     $started += $fakeProc
-    $apiProc = Start-Process -FilePath $py -ArgumentList "-m", "jarvis" -WorkingDirectory $api -PassThru -WindowStyle Hidden
+    # API logs go to the temp folder (not the repo) so failures can be diagnosed after the run.
+    $apiLog = Join-Path $env:TEMP "jarvis-e2e-api.log"
+    $apiProc = Start-Process -FilePath $py -ArgumentList "-m", "jarvis" -WorkingDirectory $api -PassThru -WindowStyle Hidden `
+        -RedirectStandardOutput $apiLog -RedirectStandardError "$apiLog.err"
+    Write-Host "API log: $apiLog"
     $started += $apiProc
 
     if (-not (Test-Port 3040)) {

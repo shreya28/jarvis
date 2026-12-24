@@ -104,6 +104,44 @@ test("learns from a conversation and uses it later, visibly", async ({ signedIn:
   expect(consoleErrors).toEqual([]);
 });
 
+test("dates, links, duplicates, timeline and connections", async ({ signedIn: page, consoleErrors }) => {
+  await page.goto("/memory");
+  await page.getByRole("button", { name: "Add memory" }).click();
+  const form = page.getByRole("form", { name: "Add a memory" });
+  await form.getByLabel("Kind").selectOption("date");
+  await form.getByLabel("About").fill("sister's birthday");
+  await form.getByLabel("What to remember").fill("Sister Priya's birthday.");
+  await form.getByLabel("Date (optional)").fill("2027-03-14");
+  await form.getByLabel("People, projects or places (optional)").fill("Priya, Delhi");
+  await form.getByRole("button", { name: "Remember this" }).click();
+  const card = page.getByRole("listitem", { name: "Memory: sister's birthday" });
+  await expect(card).toContainText("14 Mar 2027");
+  await expect(card.getByRole("button", { name: "Show memories linked to Priya" })).toBeVisible();
+
+  // The same words under another label are recognised, not stored twice.
+  await page.getByRole("button", { name: "Add memory" }).click();
+  await form.getByLabel("Kind").selectOption("date");
+  await form.getByLabel("About").fill("priya bday");
+  await form.getByLabel("What to remember").fill("sister priya's birthday");
+  await form.getByRole("button", { name: "Remember this" }).click();
+  await expect(page.getByText("Already remembered as “sister's birthday”").first()).toBeVisible();
+  await expect(page.getByText("1 memory", { exact: true })).toBeVisible();
+
+  await page.getByRole("radio", { name: "Timeline" }).click();
+  await expect(page.getByRole("region", { name: "March 2027" })).toContainText("Sister Priya's birthday.");
+  await expectAccessible(page);
+
+  await page.getByRole("radio", { name: "Connections" }).click();
+  await expect(page.getByRole("img", { name: /2 people, projects, places and things/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: /^Priya .*1 memory$/ }).click();
+  await expect(page.getByText("Showing memories linked to")).toContainText("Priya");
+  await expect(page.getByRole("listitem", { name: "Memory: sister's birthday" })).toBeVisible();
+  await page.getByRole("button", { name: "Stop filtering by Priya" }).click();
+  await expect(page.getByText("Showing memories linked to")).toBeHidden();
+  expect(consoleErrors).toEqual([]);
+});
+
 test("procedures, encrypted export/import and forget everything", async ({ signedIn: page, consoleErrors }, info) => {
   await page.goto("/memory");
   await page.getByRole("radio", { name: "Procedures" }).click();

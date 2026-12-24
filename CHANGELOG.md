@@ -2,6 +2,21 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.5.1] — 2026-12-24
+
+### Added — Phase 5.1 (memory specification gaps)
+- Memory kinds `decision`, `goal`, `date`, `config`; `happened_on` dates on memories.
+- Knowledge graph: entities (person, project, place, organisation, thing) linked to memories with relations; `GET /memory/entities`, `GET /memory/graph`.
+- Memory timeline (`GET /memory/timeline`) and retrieval by entity, by when it was learned and by when it happened; `search_memory` accepts date windows; named entities in a message bring their memories into the reply.
+- Duplicate detection across labels (`outcome: "duplicate"`).
+- Web: Timeline and Connections tabs, date and entity fields, entity filter, “Learned” filter, duplicate notice.
+
+### Fixed
+- The 0.5.0 progress report described Phase 5 as complete although these specification items were missing; the report is corrected.
+
+### Changed
+- `scripts/e2e.ps1` keeps the test API's log in the temp folder.
+
 ## [0.5.0] — 2026-12-24
 
 ### Added — Phase 5 (long-term memory)

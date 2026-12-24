@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-api"
-version = "0.5.0"
+version = "0.5.1"
 description = "JARVIS core API: modular monolith for the personal AI operating system."
 requires-python = ">=3.11"
 dependencies = [

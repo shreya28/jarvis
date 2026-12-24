@@ -60,7 +60,7 @@ Everything runs on this PC; audio is processed in memory and not stored. On a PC
 
 1. Pull the local embedding model once: `ollama pull nomic-embed-text:v1.5` (about 270 MB). Without it memory still works, with keyword search only.
 2. Talk normally. When you say something lasting about yourself (“I live in Chennai”), JARVIS learns it in the background. Each reply shows **Used N memories** so you can see what it relied on.
-3. The **Memory** page lists everything it knows, where each memory came from, and its full history. Add, edit, pin (always use), delete, search by meaning or keyword, search past conversations, keep step-by-step procedures, and export or import an encrypted file.
+3. The **Memory** page lists everything it knows, where each memory came from, and its full history. Add, edit, pin (always use), delete, search by meaning or keyword, search past conversations, keep step-by-step procedures, and export or import an encrypted file. **Timeline** shows what it learned and when; **Connections** shows the people, projects and places your memories mention, and clicking one lists its memories. Memories can carry a date (“when it happened”).
 4. **Memory → Controls & backup** turns learning or memory use off, and erases everything after a typed confirmation.
 
 JARVIS refuses to store passwords, PINs, OTPs, card, bank or ID numbers, even if asked.

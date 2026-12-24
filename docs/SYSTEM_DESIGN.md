@@ -98,6 +98,9 @@ See [ADR 0006](adr/0006-long-term-memory.md).
 - **Hybrid search:** full text (any meaningful word) + vector similarity relative to the best hit + recency + importance + pin. Vector-only hits count only when the best similarity reaches 0.60 and the hit is within 0.05 of it (tuned on the benchmark).
 - **Learning:** after a completed reply, a background task sends only the owner's message to the chat model with a strict JSON prompt, validates the candidates, drops sensitive ones, and saves them (same kind + subject → new version). Source message and conversation are recorded.
 - **Embeddings:** Ollama `nomic-embed-text:v1.5`; missing or outdated embeddings (by model and item version) are filled by `POST /memory/reindex` or the next save.
+- **Knowledge graph (5.1):** `memory_entities` (unique per owner by normalised name; type person / project / place / organisation / thing) and `memory_links` (item ↔ entity + relation). `GET /memory/graph` returns owner → entity edges labelled with the stated relation and entity ↔ entity edges for co-mentions; entities with no links are pruned.
+- **Time (5.1):** `memory_items.happened_on` (date) for when something happened; `created_at` and versions for when JARVIS learned it. `GET /memory/items` filters by entity, learned window and happened window; `GET /memory/timeline` merges version events and dated items, newest first.
+- **Duplicates (5.1):** same kind + normalised content under a different subject returns the existing item (`outcome: "duplicate"`).
 - **Backups:** `python -m jarvis.ops.backup create | verify | restore-check | list` (`scripts\backup.ps1` runs create + restore-check). Restore-check loads the dump into a scratch database and compares per-table row counts with the manifest.
 
 ## 9. Agents and permission gateway **(planned, Phase 6)**

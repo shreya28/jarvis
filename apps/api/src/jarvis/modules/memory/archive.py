@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from cryptography.exceptions import InvalidTag
@@ -21,8 +21,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jarvis.core.errors import JarvisError
-from jarvis.modules.memory.models import MEMORY_KINDS, MemoryItem, MemoryVersion, Procedure
-from jarvis.modules.memory.service import SensitiveData, save_memory
+from jarvis.modules.memory.models import (
+    MEMORY_KINDS,
+    MemoryEntity,
+    MemoryItem,
+    MemoryLink,
+    MemoryVersion,
+    Procedure,
+)
+from jarvis.modules.memory.service import EntityRef, SensitiveData, save_memory
 
 MAGIC = b"JMEM1"
 FORMAT = "jarvis-memory"
@@ -87,6 +94,17 @@ async def build_bundle(session: AsyncSession, user_id: uuid.UUID) -> dict[str, A
                     "created_at": _iso(v.created_at),
                 }
             )
+    links: dict[uuid.UUID, list[dict[str, str]]] = {}
+    if items:
+        for link, entity in await session.execute(
+            select(MemoryLink, MemoryEntity)
+            .join(MemoryEntity, MemoryEntity.id == MemoryLink.entity_id)
+            .where(MemoryLink.item_id.in_([i.id for i in items]))
+            .order_by(MemoryEntity.name)
+        ):
+            links.setdefault(link.item_id, []).append(
+                {"name": entity.name, "type": entity.type, "relation": link.relation}
+            )
     procedures = list(
         (
             await session.execute(
@@ -105,6 +123,8 @@ async def build_bundle(session: AsyncSession, user_id: uuid.UUID) -> dict[str, A
                 "source": i.source,
                 "created_at": _iso(i.created_at),
                 "updated_at": _iso(i.updated_at),
+                "happened_on": i.happened_on.isoformat() if i.happened_on else None,
+                "entities": links.get(i.id, []),
                 "history": versions.get(i.id, []),
             }
             for i in items
@@ -159,11 +179,17 @@ async def import_bundle(session: AsyncSession, user_id: uuid.UUID, bundle: dict[
                 pinned=bool(m.get("pinned", False)),
                 source="import",
                 reason="Imported from a memory file",
+                happened_on=date.fromisoformat(m["happened_on"]) if m.get("happened_on") else None,
+                entities=[
+                    EntityRef(str(e["name"]), str(e.get("type", "thing")), str(e.get("relation", "")))
+                    for e in (m.get("entities") or [])[:6]
+                    if isinstance(e, dict) and e.get("name")
+                ],
             )
         except (SensitiveData, ValueError, KeyError, TypeError):
             counts["skipped"] += 1
             continue
-        counts[result.outcome] += 1
+        counts["unchanged" if result.outcome == "duplicate" else result.outcome] += 1
     for p in payload.get("procedures", []):
         try:
             name = str(p["name"]).strip()[:80]

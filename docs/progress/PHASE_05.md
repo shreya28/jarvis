@@ -1,7 +1,13 @@
 # Phase 05 — Long-term memory
 
-- **Status:** ✅ Complete (2026-12-24)
-- **Version:** 0.5.0
+- **Status:** ✅ Complete (2026-12-24), including Phase 5.1
+- **Version:** 0.5.0, then 0.5.1
+
+> **Correction (Phase 5.1).** The 0.5.0 report called this phase complete, but a re-read of the specification
+> found gaps: decisions, goals, important dates, technical setups and relationships were not extracted; there
+> was no temporal, entity-based or project-based retrieval, no knowledge graph, no memory timeline or graph view,
+> and no tests for temporal retrieval or duplicate detection. Phase 5.1 (0.5.1) closed them; see
+> [Phase 5.1](#phase-51--closing-the-specification-gaps) below.
 - **Design record:** [ADR 0006 — long-term memory in Postgres with local embeddings](../adr/0006-long-term-memory.md)
 
 ## Implemented
@@ -102,6 +108,35 @@ pip-audit: no known vulnerabilities. npm audit (production): 0.
 - Nightly backups are not scheduled automatically: registering a Task Scheduler job changes your system, so it is left to you (README → Backups). The off-site copy is your choice of location.
 - Backups need Docker running (pg_dump runs inside the database container).
 - The browser suite had two one-off failures this phase (error 7). If either recurs it will be treated as a defect.
+
+## Phase 5.1 — closing the specification gaps
+
+### Added
+- **More kinds:** `decision`, `goal`, `date` (important dates), `config` (technical setups), alongside fact, preference, person, project, event, other. The extraction prompt defines each.
+- **When it happened:** `happened_on` (a date) on memories, extracted when the owner states one, editable on the page, shown with each memory and given to the model as `[date: …]`.
+- **Knowledge graph:** `memory_entities` (person, project, place, organisation, thing) and `memory_links` (memory ↔ entity, with a relation such as “sister” or “lives in”). Extraction proposes up to 6 entities per memory; entity names that look sensitive are skipped; entities with no memories left are removed. Migration `834292438b11`.
+- **Duplicate detection:** the same content saved under another label (same kind) is not stored twice; the API returns `outcome: "duplicate"` and the page says so.
+- **Retrieval by time, entity and project:** `GET /memory/items` filters by `entity` (ids), `learned_from` / `learned_to` (when JARVIS was told) and `happened_from` / `happened_to` (when it happened). The `search_memory` tool accepts `learned_after` / `learned_before`. When a message names a known person, project or place, its linked memories are recalled even if no words match.
+- **Endpoints:** `GET /memory/entities`, `GET /memory/graph` (nodes and labelled edges: you → entity with the stated relation, entity ↔ entity when mentioned together), `GET /memory/timeline` (added / changed / happened, newest first, paged).
+- **Web:** Memory page gains **Timeline** (grouped by month, “Show older”) and **Connections** (a radial graph with a text-equivalent list; choosing an entity shows its memories). The memory form gains a date and “People, projects or places”; memories show date badges and entity chips; a “Learned” filter (this week / month / year / older).
+- **Export/import** carry dates and entity links (format version unchanged: the new fields are optional).
+
+### Not built (by design, noted honestly)
+- Attachments as a memory source: chat has no attachments yet. Exports and backups are local files; there is no object storage.
+
+### Tests (Phase 5.1)
+| Suite | Total | Passed | Failed | Notes |
+|---|---|---|---|---|
+| API pytest | 146 | 146 | 0 | +8 in `test_memory_quality.py`: new kinds, dates and entities extracted; contradiction keeps history and only the new value is recalled; duplicate under another label; temporal retrieval (learned and happened windows, tool, timeline order and paging); exact historical recall through versions; entity graph, entity recall in chat, pruning, sensitive entity names; source attribution; export/import round trip |
+| Web vitest | 48 | 48 | 0 | +7: entity parsing, learned-window ranges, month grouping, date labels, graph layout |
+| Playwright, memory spec (desktop + Pixel 7) | 9 | 9 | 0 | +1 test per device: dates, links, duplicates, timeline and connections. The full browser suite is re-run in Phase 6 |
+
+### Errors found and fixed (Phase 5.1)
+1. A Pydantic field named `date` hid the `date` type in its own annotation; the module now imports `datetime as dt`.
+2. The graph labelled the owner → Priya edge with the subject of another memory (“current project”) instead of the stated relation (“sister”); edges now prefer a stated relation.
+3. The connections list buttons had an accessible name that did not contain their visible text (axe `label-content-name-mismatch`); the count is now visible text plus a screen-reader word.
+4. Browser test locators matched both the visible duplicate notice and its screen-reader announcement; fixed in the test.
+5. One “learns from a conversation” run failed while a large package install loaded the PC (the model picker was still loading); it passed on the next two runs. Logged as load-related; E2E runs now keep the API log in the temp folder for diagnosis.
 
 ## Security status
 
