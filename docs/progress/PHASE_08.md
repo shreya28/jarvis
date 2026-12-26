@@ -57,6 +57,8 @@ ruff and mypy (strict) clean; eslint clean; pip-audit: no known vulnerabilities;
 6. The terminal cleared the command box when an earlier command returned, wiping what the owner had started typing; it now clears only if the box still holds the sent command.
 7. CodeMirror's default syntax colours failed WCAG AA contrast on the dark theme (found by axe); replaced with the app's colour tokens.
 8. In the E2E test, the "other device" shared the page's refresh cookie, so its refresh rotated the session and signed the page out (theft protection working as designed). The test now signs the device in separately.
+9. CI (Linux) found that mypy rejected the Windows-only process flags (`os.name` check); now `sys.platform`, and the type check is run for both platforms.
+10. CI (Linux) found that `C:/Windows/x.py` was not refused there because it is not absolute on Linux. Arguments that start with a drive letter, `/` or `\` are now refused on every platform.
 
 ## Known issues
 

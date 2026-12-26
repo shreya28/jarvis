@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -132,6 +133,8 @@ def parse(command: str, config: RunnerConfig) -> Plan:
     for arg in rest:
         if (
             os.path.isabs(arg)
+            or arg.startswith(("/", "\\"))  # absolute on any platform, not only this one
+            or re.match(r"^[A-Za-z]:", arg) is not None  # drive letters, also when running on Linux
             or arg.startswith("..")
             or "/../" in arg.replace("\\", "/")
             or arg.startswith("~")
