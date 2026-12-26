@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import ctypes
-import io
 import subprocess
 import sys
 import threading
@@ -343,7 +342,7 @@ def _window(handle: int) -> Any:
 def _screenshot(window: Any) -> bytes | None:
     try:
         import mss
-        from PIL import Image
+        import mss.tools
 
         rect = window.BoundingRectangle
         width, height = rect.right - rect.left, rect.bottom - rect.top
@@ -352,12 +351,8 @@ def _screenshot(window: Any) -> bytes | None:
         grabber = getattr(mss, "MSS", None) or mss.mss  # mss 10 renamed the class
         with grabber() as grab:
             shot = grab.grab({"left": rect.left, "top": rect.top, "width": width, "height": height})
-        image = Image.frombytes("RGB", shot.size, shot.rgb)
-        if image.width > 1280:
-            image = image.resize((1280, int(image.height * 1280 / image.width)))
-        buf = io.BytesIO()
-        image.save(buf, format="PNG", optimize=True)
-        return buf.getvalue()
+        # mss encodes PNG itself, so no image library is needed (Pillow was dropped over a CVE).
+        return mss.tools.to_png(shot.rgb, shot.size)
     except Exception as exc:  # a screenshot is evidence for the owner, never a reason to fail the action
         log.warning("desktop_screenshot_failed", error=type(exc).__name__)
         return None

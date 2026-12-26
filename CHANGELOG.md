@@ -22,6 +22,7 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 - Chromium shutdown on Windows could take 40 s; the stop no longer waits for it.
+- Security: Pillow removed (CVE-2026-137940 had no fixed release); desktop screenshots are encoded by mss.
 
 ## [0.9.0] — 2026-12-26
 

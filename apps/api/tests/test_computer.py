@@ -680,6 +680,11 @@ async def test_checkpoint_10_desktop_agent_opens_an_app_creates_a_file_and_runs_
         "desktop_launch", "desktop_type", "desktop_click", "computer_write_file", "computer_run_command",
     ]  # fmt: skip
     assert all(r.verified is True for r in rows), [(r.tool, r.verification) for r in rows]
+    # Desktop actions carry a real PNG of the window afterwards.
+    for r in rows[:3]:
+        assert r.screenshot, r.tool
+        shot = await cclient.get(f"{C}/actions/{r.id}/screenshot", headers=h)
+        assert shot.status_code == 200 and shot.content.startswith(b"\x89PNG"), r.tool
     command = rows[-1].observation or {}
     assert command["exit_code"] == 0 and "hello from JARVIS" in command["output"]
     status = (await cclient.get(f"{C}/status", headers=h)).json()

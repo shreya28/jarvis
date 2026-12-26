@@ -25,7 +25,6 @@ dependencies = [
   "opentelemetry-instrumentation-fastapi>=0.51b0",
   # Computer use (Phase 10). Playwright is pinned so it uses the Chromium build the web E2E tests install.
   "playwright==1.66.1",
-  "pillow>=12",
   "mss>=10",
   "uiautomation>=2.0.29; sys_platform == 'win32'",
 ]

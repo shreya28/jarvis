@@ -75,6 +75,9 @@ version. Opening Notepad itself was not part of the automated run.
    and the stop drops the session at once while Chromium finishes closing in the background; app shutdown waits
    with a time limit per step.
 4. `mss.mss` is deprecated in mss 10; the code uses `mss.MSS` when present.
+5. CI's dependency audit flagged Pillow 13.0.0 (CVE-2026-137940, no fixed release yet). Pillow was only used to encode
+   desktop screenshots, so it was removed: mss encodes the PNG itself. The desktop checkpoint now also checks that
+   each desktop action's screenshot is a real PNG served to its owner. 23/23 computer-use tests passed again.
 
 ## Known issues and limits
 
