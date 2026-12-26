@@ -59,6 +59,7 @@ ruff and mypy (strict) clean; eslint clean; pip-audit: no known vulnerabilities;
 8. In the E2E test, the "other device" shared the page's refresh cookie, so its refresh rotated the session and signed the page out (theft protection working as designed). The test now signs the device in separately.
 9. CI (Linux) found that mypy rejected the Windows-only process flags (`os.name` check); now `sys.platform`, and the type check is run for both platforms.
 10. CI (Linux) found that `C:/Windows/x.py` was not refused there because it is not absolute on Linux. Arguments that start with a drive letter, `/` or `\` are now refused on every platform.
+11. CI's mobile run turned the clean merge into a conflict because the test pressed Enter line by line and, under Android emulation, CodeMirror merged quick Enter presses (blank lines lost). The test now inserts the text in one go, like a paste; the merge itself was correct.
 
 ## Known issues
 

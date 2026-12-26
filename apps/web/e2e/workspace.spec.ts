@@ -29,10 +29,9 @@ async function typeInEditor(page: Page, text: string) {
   await editor.click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Delete");
-  for (const [i, line] of text.split("\n").entries()) {
-    if (i > 0) await page.keyboard.press("Enter");
-    await page.keyboard.insertText(line);
-  }
+  // One insert (like a paste): pressing Enter repeatedly under Android emulation can merge key presses.
+  await page.keyboard.insertText(text);
+  await expect(editor).toContainText(text.split("\n").at(-1)!);
 }
 
 async function createProject(page: Page, name: string, template: string): Promise<string> {
