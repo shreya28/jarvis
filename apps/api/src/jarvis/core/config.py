@@ -126,6 +126,7 @@ class Settings(BaseSettings):
     # Where the browser returns after connecting (the web app).
     web_url: str = Field(default="http://127.0.0.1:3040", alias="JARVIS_WEB_URL")
     mail_sync_days: int = Field(default=14, ge=1, le=90, alias="JARVIS_MAIL_SYNC_DAYS")
+    mail_sweep_seconds: float = Field(default=60, ge=1, le=3600, alias="JARVIS_MAIL_SWEEP_SECONDS")
     mail_sync_max: int = Field(default=300, ge=10, le=1000, alias="JARVIS_MAIL_SYNC_MAX")
     # Google's endpoints. TEST ONLY to change (tests point them at a local server); refused otherwise.
     google_auth_url: str = Field(

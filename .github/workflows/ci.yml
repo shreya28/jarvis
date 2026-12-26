@@ -16,6 +16,7 @@ jobs:
   api:
     name: API (lint, types, tests, audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 40  # the suite takes about 5 minutes here; a hang must not run for hours
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -51,7 +52,8 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
-      - run: pytest
+      # -vv (on top of addopts -q) prints each test as it finishes; a test still running after 10 minutes dumps every thread's stack.
+      - run: pytest -vv -o faulthandler_timeout=600
       - name: Dependency audit
         run: pip-audit --skip-editable
 

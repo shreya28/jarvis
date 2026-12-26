@@ -70,7 +70,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.computer_sweeper = asyncio.create_task(computer.idle_sweeper(app.state.db))
         # Gmail (ADR 0012): due follow-up reminders become notifications.
         mail.configure(settings)
-        app.state.mail_sweeper = asyncio.create_task(mail.follow_up_sweeper(app.state.db))
+        app.state.mail_sweeper = asyncio.create_task(
+            mail.follow_up_sweeper(app.state.db, settings.mail_sweep_seconds)
+        )
         workspace_events.hub().start(settings.redis_url.get_secret_value())
         log.info("startup", version=__version__, env=settings.env.value)
         try:

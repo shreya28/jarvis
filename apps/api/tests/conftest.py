@@ -57,6 +57,8 @@ def _test_settings(**overrides: object) -> Settings:
         "breaker_failure_threshold": 50,
         # Recovery sweeps run only when a test calls them (fault tests use short leases explicitly).
         "agent_sweep_seconds": 300,
+        # The Gmail follow-up sweeper likewise stays out of the way; tests call sweep_follow_ups directly.
+        "mail_sweep_seconds": 3600,
         # Workspace projects live in a throwaway folder, never in the developer's data/ folder.
         "workspace_root": Path(tempfile.gettempdir()) / "jarvis-test-workspaces",
         **overrides,

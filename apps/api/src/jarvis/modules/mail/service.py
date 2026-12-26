@@ -909,7 +909,9 @@ async def sweep_follow_ups(session: AsyncSession) -> int:
 
 
 async def follow_up_sweeper(db: Any, every: float = 60.0) -> None:
+    """Every `every` seconds (first after one interval: nothing at startup competes with other work)."""
     while True:
+        await asyncio.sleep(every)
         try:
             async with db.sessionmaker() as session:
                 await sweep_follow_ups(session)
@@ -917,4 +919,3 @@ async def follow_up_sweeper(db: Any, every: float = 60.0) -> None:
             raise
         except Exception as exc:  # the database may be down: try again next round
             log.warning("mail_follow_up_sweep_failed", error_type=type(exc).__name__)
-        await asyncio.sleep(every)
