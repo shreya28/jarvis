@@ -45,6 +45,7 @@ _Last updated: 2026-12-26_
 | E2E (Playwright + axe), full suite | 85 | 80 | 3 | 2 (by design) |
 | ↳ the 3 failures | | | | mobile `mail.spec` matched the top bar's "Search" button (fixed: submit with Enter); desktop `app.spec` settings and light-theme contrast hit the 60 s timeout under load. Re-run of `app.spec` + `mail.spec` on both projects: 40 passed, 1 skipped |
 | Web build | 1 | 1 | 0 | 0 |
+| CI (GitHub Actions run 51966197365) | 5 jobs | 5 | 0 | 0 · the first Phase 11 push stalled in pytest and was cancelled; fixed by the sweeper change, see PHASE_11 |
 | ruff · ruff format · mypy strict (Windows and `--platform linux`) | 103 files | clean | 0 | 0 |
 
 ## Known defects

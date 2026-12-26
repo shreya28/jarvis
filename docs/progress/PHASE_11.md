@@ -52,6 +52,8 @@ Using Gmail). Until then Gmail is "ready", not "live".
 | API full suite (incl. 4 live) | 319 | 316 | 2 | 1 skipped (symlink, Developer Mode). Failures: the chat tool list test expected the old list (fixed, file 20/20); the live Checkpoint 6 run with the 3B model put the reminder on the Email Agent and was still running at the deadline (re-run alone: 1/1 passed). |
 | Web vitest | 88 | 88 | 0 | +4 mail helpers, +1 capability honesty test (Gmail "ready", not live) |
 | Playwright `mail.spec.ts` (desktop) | 1 | 1 | 0 | plus setup; axe on the page and the send dialog |
+| Local re-check after the sweeper change | 68 | 67 | 1 | `test_conversations_api`, `test_faults`, `test_forge`, `test_computer` (they had errored in a local full run on this PC with under 1 GB RAM free, after a computer-use test hung). The 1 failure, `test_desktop_controls_only_its_own_window` (Phase 10, Windows only), passed alone (1/1). |
+| CI run 51966197365 | 5 jobs | 5 | 0 | API (lint, types, tests, audit), web, desktop shell, secret scan, E2E (incl. Mail on desktop and mobile) |
 | Playwright full suite | 85 | 80 | 3 | 2 skipped by design. Mobile `mail.spec` clicked an ambiguous "Search" (fixed); two desktop `app.spec` tests timed out at 60 s under load. Re-run of `app.spec` + `mail.spec`, both projects: 40 passed, 1 skipped. |
 | `next build` | 1 | 1 | 0 | `/mail` added |
 | ruff · ruff format · mypy strict | clean | | | |
@@ -64,6 +66,12 @@ Using Gmail). Until then Gmail is "ready", not "live".
 4. Gmail snippets contain HTML entities (`Ma&#39;am`); they are now decoded. The stand-in now returns snippets like Gmail does (plain text with entities).
 5. The removed `send_email` placeholder was still referenced by a gateway test; the test now covers a still-blocked integration (GitHub) and the new L4 send.
 6. On phones the Mail E2E matched the top bar's "Search" button too; the test now submits the search with Enter.
+8. CI's API job stalled in pytest after about 4 minutes on the first push (run 51960222529, cancelled after 33
+   minutes; earlier runs took 8 minutes in total). The new Gmail follow-up sweeper swept the database at the start of
+   every test app, unlike the other background work that tests hold back. It now waits one interval first, its
+   interval is a setting (tests: 3600 s), and CI prints each test, dumps stacks after 10 minutes and stops the job at
+   40 minutes. Next run 51966197365: all five jobs green, API job 3 minutes. The cause was not proven from a stack
+   trace (the stalled run printed nothing); the fix is the most likely one and CI confirms it.
 7. The ADR recommended a "Desktop app" OAuth client while the page said "Web application"; aligned on Web application with a registered loopback redirect URI.
 
 ## Known issues and limits
