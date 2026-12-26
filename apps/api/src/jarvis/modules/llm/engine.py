@@ -133,6 +133,7 @@ async def run_turn(
     client_factory: ClientFactory | None = None,
     tools_override: list[dict[str, Any]] | None = None,
     tool_runner: ToolRunner | None = None,
+    max_rounds: int = MAX_TOOL_ROUNDS,
 ) -> AsyncIterator[EngineEvent]:
     """Stream one model turn, running tool calls between rounds.
 
@@ -258,7 +259,7 @@ async def run_turn(
             )
             return
         if finish.reason == "tool_calls" and finish.tool_calls and tool_ctx is not None:
-            if rounds > MAX_TOOL_ROUNDS:
+            if rounds > max_rounds:
                 yield Failed(
                     ref, "Stopped: too many tool calls in one turn.", "".join(text_parts), elapsed(), trace
                 )

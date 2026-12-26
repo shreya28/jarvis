@@ -2,7 +2,7 @@
 
 JARVIS is a personal AI operating system: a local-first core that will understand, remember, research, build and act on the owner's behalf — with every consequential action gated by explicit approval.
 
-> **Status (2026-12-26): Phase 9 — JARVIS Forge complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. In the Workspace you and the agents write documents and code together in project folders, run tests, preview web pages and see every change. In Forge, role agents plan software, wait for your approval, then build it milestone by milestone, running the real tests, reviewing and fixing until they pass. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
+> **Status (2026-12-26): Phase 10 — computer use complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. In the Workspace you and the agents write documents and code together in project folders, run tests, preview web pages and see every change. In Forge, role agents plan software, wait for your approval, then build it milestone by milestone, running the real tests, reviewing and fixing until they pass. With computer use switched on, the Browser and Desktop agents open web pages and apps, type, press, create files and run commands, checking each step and keeping a screenshot, inside strict permission tiers. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
 
 ## What works today
 
@@ -14,9 +14,11 @@ JARVIS is a personal AI operating system: a local-first core that will understan
 - **Reliability**: agent runs survive crashes and restarts (they resume where they stopped, without repeating changes), a failing model provider is paused and the fallback used, database or Redis outages give clear "unavailable" answers and recover without a restart, and everything is traced with OpenTelemetry (kept local unless you point it at a collector). Settings → Reliability shows the state.
 - **Workspace**: projects as folders on this PC with a file explorer, code editor and Markdown document editor, versioned files (who changed what, compare, restore), safe merging when two people or agents edit the same file, an allow-listed command runner (not a sandbox, and labelled so), a sandboxed web preview, live updates between windows, and agents that read, write and test code in the project, asking before running commands or deleting files.
 - **Forge**: describe software; nine role agents (Architect, Frontend, Backend, Database, AI, DevOps, QA, Security, Code Reviewer) write a specification, architecture and milestones, wait for your approval, then build each milestone, run its real tests, review and fix until it passes, with a checkpoint report and a git commit per milestone. Only Python projects are verified end to end here.
+- **Computer use** (off until you turn it on): the Browser Agent works in its own headless Chromium with none of your sign-ins; the Desktop Agent opens allowed apps (Notepad, Calculator, Paint) and controls only the windows it opened, through Windows UI Automation; files and commands go to a Computer project. Every action is observed again, checked and recorded with a screenshot. Submitting, deleting or running a command needs your approval, and paying or ordering also needs a typed code. JARVIS never signs in, solves CAPTCHAs or types passwords, PINs, OTPs or card numbers. **Stop now**, the desktop app's tray or Ctrl+Shift+F12 stops everything at once.
+- **Desktop app** (`apps/desktop`, Electron): a secure window around JARVIS (isolated, sandboxed, locked to JARVIS), with a tray and the emergency stop. No installer yet.
 - **Voice**: push-to-talk (hold or click the mic), local speech-to-text (faster-whisper), spoken replies (Piper) you can interrupt, optional wake word (openWakeWord), microphone choice, and a red “Mic on” indicator with one-click mute whenever the microphone is open.
 - **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
-- **Tests**: 240 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), the workspace (merges, command runner isolation, sandboxed preview, agents writing and testing code), and live checks of the local model, voice engines and backup restore), 73 frontend unit tests, 79 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
+- **Tests**: 289 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), the workspace (merges, command runner isolation, sandboxed preview, agents writing and testing code), computer use against real Chromium and Windows UI Automation, and live checks of the local model, voice engines and backup restore), 82 frontend unit tests, desktop-shell security tests, 83 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
 
 Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 
@@ -95,6 +97,24 @@ With the local 3B model, planning is sometimes unusable; JARVIS then picks agent
 4. Each finished milestone gets a checkpoint report (`forge/checkpoints/`) and a git commit in the project. The project's `HANDOFF.md` lets you or another coding tool carry on from the folder.
 5. Python projects are verified end to end. Node tests can run too. Android, iOS and desktop apps cannot be built or tested on this PC, so Forge cannot verify them.
 
+## Using computer use
+
+1. Open **Computer** and switch on **Let JARVIS operate this computer**. Until you do, the agents cannot touch the browser or the desktop.
+2. Ask in **Agents**, for example "Open notepad and type my shopping list" or "Open example.com and tell me what it says". The Browser and Desktop agents look first, act one step at a time and check each result.
+3. Pressing anything that submits, sends or deletes, closing a window and running a command wait for your approval; paying, ordering or transferring also needs the code shown in the approval. Sign-in pages and CAPTCHAs are handed back to you.
+4. The **Computer** page shows every action with its permission level, its checks (✓/✗) and a screenshot. **Stop now** ends everything at once; a session also ends after 10 minutes idle.
+5. Apps JARVIS may open are set by `JARVIS_COMPUTER_APPS` (default `notepad,calculator,paint`). Desktop control needs Windows; the browser works everywhere.
+
+### Desktop app (optional)
+
+With the API and web app running (see Quick start):
+
+```powershell
+cd apps\desktop; npm install; npm start
+```
+
+Ctrl+Shift+Space shows JARVIS; Ctrl+Shift+F12 or the tray's **Stop computer use now** is the emergency stop. Closing the window keeps JARVIS in the tray; **Quit** is in the tray menu. `JARVIS_URL` points it at another address (https, or http on this machine).
+
 ## Reliability and tracing
 
 - If the API stops in the middle of an agent task (crash, restart, power cut), it picks the task up again within about 40 seconds of starting, from the last finished step, and never repeats a change it already made. An approved action that was interrupted while running is marked “may or may not have happened” for you to check; it is not run twice.
@@ -125,7 +145,7 @@ To run it nightly, open Task Scheduler and create a daily task that runs `powers
 ```
 apps/api      FastAPI modular monolith (src/jarvis/{core,db,modules}), Alembic migrations, tests
 apps/web      Next.js dashboard
-apps/desktop  Electron shell (Phase 10, planned)
+apps/desktop  Electron desktop shell (tray, emergency stop)
 apps/mobile   Expo companion (Phase 17, planned)
 workers/      background workers (planned)
 infra/docker  compose file and database init

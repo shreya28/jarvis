@@ -185,6 +185,36 @@ See [ADR 0006](adr/0006-long-term-memory.md).
   `HANDOFF.md` are built from recorded data, never from model text.
 - **Durability:** the Phase 7 lease helpers with `model=ForgeBuild`; a sweeper resumes lapsed builds (≤ 3 restarts).
 
+## 10c. Computer use **(built, Phase 10 — see ADR 0011)** {#computer}
+
+- **Model:** `computer_profiles` (the owner's switch, default off, and the "Computer" workspace project),
+  `computer_sessions` (active/ended, ended by the owner's stop, by turning it off or after
+  `JARVIS_COMPUTER_IDLE_MINUTES` idle) and `computer_actions` (tool, target, arguments with long text shortened,
+  level, done/failed/refused, summary, the state afterwards, `verified`, the checks, a screenshot file name).
+  Screenshots live in `JARVIS_COMPUTER_DATA_DIR/screens/<owner>` (last 300), never in the database.
+- **Browser:** `BrowserManager`, one headless Chromium per owner in a fresh context (downloads off, service workers
+  blocked, `--disable-gpu`), driven on its own thread with a proactor loop (the API runs a selector loop for
+  psycopg). Observations number up to 80 visible interactive elements (`data-jarvis-ref`) and flag CAPTCHA and
+  sign-in pages as blockers the agent must hand back.
+- **Desktop (Windows):** `DesktopManager` on one UI Automation thread. `desktop_launch` starts an allow-listed app
+  without a shell and adopts only a new top-level window owned by the expected process; an app that reuses an existing
+  window is refused. Actions use UIA patterns (Invoke, Toggle, SelectionItem, ExpandCollapse, Value); keys need the
+  owned window in the foreground and pass `policy.check_keys`.
+- **Files and commands:** the computer tools wrap the Phase 8 workspace tools with the owner's Computer project, so
+  versions, the timeline and the command allow-list apply unchanged.
+- **Tiers:** `Tool.assess(ctx, args) -> (level, args)` runs before `gateway.authorize(..., level=)`; the effective
+  level is `max(tool level, assessed)`, capped by the agent's `max_level` (Browser 4, Desktop 3). For presses the
+  element's label is added as `_label`, so the approval is bound to it; at execution the element is described
+  again and must match and be no riskier than `ToolContext.cleared_level`.
+- **Verify:** every action observes again and `service.verify(observation, expect)` evaluates `text_present`,
+  `text_absent`, `url_contains`, `title_contains`, `value_equals`, `exit_code`, `content_contains`.
+- **Stop:** `POST /computer/stop` turns the switch off, ends sessions, drops the browser session at once (Chromium
+  finishes closing in the background) and releases owned windows; the desktop app's tray item and Ctrl+Shift+F12
+  call it through the page. A sweeper ends idle sessions every minute.
+- **Desktop app:** `apps/desktop` (Electron). `contextIsolation`, `sandbox`, no `nodeIntegration`; preload exposes a
+  frozen `jarvisDesktop` with `isDesktop`, `platform` and `onEmergencyStop`; navigation limited to `JARVIS_URL`;
+  permission requests limited to audio for that origin.
+
 ## 11. Integrations **(planned, Phases 11–16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Google Pay transaction history, Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

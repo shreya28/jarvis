@@ -21,6 +21,8 @@ from jarvis.modules.activity.router import router as activity_router
 from jarvis.modules.agents.orchestrator import deps_from_state, sweeper
 from jarvis.modules.agents.router import router as agents_router
 from jarvis.modules.auth.router import router as auth_router
+from jarvis.modules.computer import service as computer
+from jarvis.modules.computer.router import router as computer_router
 from jarvis.modules.conversations.router import router as conversations_router
 from jarvis.modules.forge import engine as forge_engine
 from jarvis.modules.forge.router import router as forge_router
@@ -61,13 +63,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.forge_sweeper = asyncio.create_task(
             forge_engine.sweeper(app.state, lambda: deps_from_state(app.state))
         )
+        # Computer use (ADR 0011): off per owner until turned on; idle sessions close their browser.
+        computer.configure(settings)
+        app.state.computer_sweeper = asyncio.create_task(computer.idle_sweeper(app.state.db))
         workspace_events.hub().start(settings.redis_url.get_secret_value())
         log.info("startup", version=__version__, env=settings.env.value)
         try:
             yield
         finally:
             await workspace_events.hub().stop()
-            for sweep in (app.state.sweeper, app.state.forge_sweeper):
+            for sweep in (app.state.sweeper, app.state.forge_sweeper, app.state.computer_sweeper):
                 sweep.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await sweep
@@ -76,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 task.cancel()
             if pending:
                 await asyncio.gather(*pending, return_exceptions=True)
+            await computer.state().browser.close_all()
             await app.state.voice.stop()
             await app.state.redis.aclose()
             await app.state.db.dispose()
@@ -115,6 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(agents_router)
     v1.include_router(workspace_router)
     v1.include_router(forge_router)
+    v1.include_router(computer_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

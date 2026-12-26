@@ -38,6 +38,9 @@ class ToolContext:
     project_id: uuid.UUID | None = None
     run_id: uuid.UUID | None = None
     workspace: Any = None  # workspace.commands.RunnerConfig
+    # The level this call was cleared at by the gateway (or the owner's approval); set by run_tool. Tools
+    # whose risk depends on the real target (computer use) re-check against it at the moment of acting.
+    cleared_level: int = 1
 
 
 ToolFn = Callable[[ToolContext, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -56,6 +59,8 @@ class Tool:
     fn: ToolFn
     summarize: Callable[[dict[str, Any]], str] = _no_summary  # plain-words description for approvals
     blocked: str | None = None  # why it cannot run yet
+    # Optional: judge the real target before the gateway decides; returns (level, arguments to bind).
+    assess: Callable[[ToolContext, dict[str, Any]], Awaitable[tuple[int, dict[str, Any]]]] | None = None
 
     def schema(self) -> dict[str, Any]:
         return {
@@ -666,20 +671,6 @@ TOOLS: dict[str, Tool] = {
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
         _blocked("web_search", "Search the web.", 1, "Web research arrives in Phase 16.", {"query": _TEXT}),
         _blocked(
-            "open_web_page",
-            "Open and read a web page.",
-            1,
-            "Browser automation arrives in Phase 10.",
-            {"url": _TEXT},
-        ),
-        _blocked(
-            "desktop_action",
-            "Act on the desktop.",
-            3,
-            "Desktop control arrives in Phase 10.",
-            {"action": _TEXT},
-        ),
-        _blocked(
             "send_email",
             "Send an email.",
             4,
@@ -734,6 +725,7 @@ def tool_schemas(
     """
     usable = [n for n in (names if names is not None else TOOLS) if in_project or n not in WORKSPACE_TOOLS]
     if names is None:
+        usable = [n for n in usable if n not in COMPUTER_TOOLS]  # computer use only through its agents
         return [TOOLS[n].schema() for n in usable if TOOLS[n].level <= max_level and TOOLS[n].blocked is None]
     return [TOOLS[n].schema() for n in usable if n in TOOLS]
 
@@ -761,7 +753,16 @@ async def run_tool(
         args = parse_args(raw_args)
     except (json.JSONDecodeError, ValueError) as exc:
         return False, {"error": f"Invalid arguments: {exc}"}
+    ctx.cleared_level = cleared_level
     try:
         return True, await tool.fn(ctx, args)
     except Exception as exc:  # a failing tool must never crash the conversation
         return False, {"error": f"Tool failed: {type(exc).__name__}"}
+
+
+# ---- Computer use (Phase 10, ADR 0011): registered here so the agent registry sees them at import time.
+from jarvis.modules.computer.tools import computer_tools  # noqa: E402
+
+for _tool in computer_tools():
+    TOOLS[_tool.name] = _tool
+COMPUTER_TOOLS = frozenset(t for t in TOOLS if t.startswith(("browser_", "desktop_", "computer_")))

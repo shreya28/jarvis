@@ -50,7 +50,7 @@ from jarvis.modules.agents.models import AgentRun, AgentStep, Approval
 from jarvis.modules.agents.registry import REGISTRY, AgentSpec, reviewer_for
 from jarvis.modules.audit import service as audit
 from jarvis.modules.llm import engine
-from jarvis.modules.llm.tools import ToolContext, parse_args, run_tool, tool_schemas
+from jarvis.modules.llm.tools import TOOLS, ToolContext, parse_args, run_tool, tool_schemas
 from jarvis.modules.notifications.models import Notification
 from jarvis.modules.settings.models import UserSettings
 
@@ -217,6 +217,7 @@ async def _complete(
     tool_ctx: ToolContext | None = None,
     tools: list[dict[str, Any]] | None = None,
     runner: engine.ToolRunner | None = None,
+    max_rounds: int = engine.MAX_TOOL_ROUNDS,
 ) -> tuple[str | None, str | None, str | None]:
     """(text, model_ref, error) for one model turn."""
     async for ev in engine.run_turn(
@@ -227,6 +228,7 @@ async def _complete(
         client_factory=deps.client_factory,
         tools_override=tools,
         tool_runner=runner,
+        max_rounds=max_rounds,
     ):
         if isinstance(ev, engine.Completed):
             return ev.text, ev.model_ref, None
@@ -551,6 +553,7 @@ async def _attempts(
             tool_ctx=ctx,
             tools=tool_schemas(list(spec.tools), in_project=run.project_id is not None),
             runner=runner,
+            max_rounds=spec.max_tool_rounds,
         )
         if text is not None:
             return text, model_ref, None
@@ -574,7 +577,16 @@ def _gateway_runner(
             args = parse_args(raw_args)
         except (json.JSONDecodeError, ValueError) as exc:
             return False, {"error": f"Invalid arguments: {exc}"}
-        decision = gateway.authorize(spec, name, args, auto_reversible=auto_reversible)
+        assessed: int | None = None
+        tool = TOOLS.get(name)
+        if tool is not None and tool.assess is not None and name in spec.tools and tool.blocked is None:
+            # Judge the real target (e.g. what a button says) before deciding; bind it into the arguments.
+            try:
+                assessed, args = await tool.assess(ctx, args)
+                raw_args = json.dumps(args)
+            except Exception as exc:
+                log.warning("tool_assess_failed", tool=name, error=type(exc).__name__)
+        decision = gateway.authorize(spec, name, args, auto_reversible=auto_reversible, level=assessed)
         telemetry.count(
             "jarvis.gateway.decisions",
             "Permission gateway decisions",
@@ -632,6 +644,7 @@ def _gateway_runner(
                 args=args,
                 run_id=run.id,
                 step_id=step.id,
+                level=decision.level,
             )
             record["approval_id"] = str(approval.id)
             session.add(

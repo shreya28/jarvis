@@ -4,9 +4,9 @@ _Last updated: 2026-12-26_
 
 | Field | Value |
 |---|---|
-| Current phase | **Phase 10 — Computer use & desktop app** (next) |
+| Current phase | **Phase 11 — Gmail** (next) |
 | Current milestone | — |
-| Completed phases | Phase 0 – Phase 9 |
+| Completed phases | Phase 0 – Phase 10 |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -23,8 +23,8 @@ _Last updated: 2026-12-26_
 | 7 | Reliability | ✅ Complete | [PHASE_07](PHASE_07.md) · resumable agent runs (leases + sweeper), idempotent recovery, provider circuit breakers, 503s for outages, OpenTelemetry, fault-injection suite |
 | 8 | Collaborative workspace | ✅ Complete | [PHASE_08](PHASE_08.md) · projects as folders with versions, merge-on-save collaboration, code and document editors, allow-listed command runner (not a sandbox), sandboxed preview, agents writing and testing code with approval, timeline |
 | 9 | JARVIS Forge | ✅ Complete | [PHASE_09](PHASE_09.md) · nine role agents, owner-approved plan (hash-bound), real test gate + reviewer per milestone, fix rounds, checkpoint reports and git commits, HANDOFF.md; Python verified end to end, real local-model build not yet tried |
-| 10 | Computer use & desktop app | ⏳ Next | |
-| 11 | Gmail | Pending | needs Google OAuth client |
+| 10 | Computer use & desktop app | ✅ Complete | [PHASE_10](PHASE_10.md) · off until the owner turns it on; Browser Agent (own headless Chromium) and Desktop Agent (allow-listed apps, own windows only, UI Automation); observe → act → verify with screenshots; L2–L4 judged on the real element; emergency stop; Electron shell (isolated, sandboxed); no vision model, no VM isolation |
+| 11 | Gmail | ⏳ Next | needs Google OAuth client |
 | 12 | GitHub | Pending | needs GitHub App |
 | 13 | Finance | Pending | |
 | 14 | Commerce | Pending | likely **blocked**: no authorised Swiggy/Blinkit consumer API |
@@ -38,11 +38,12 @@ _Last updated: 2026-12-26_
 
 | Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| API (pytest, not live, incl. 4 fault-injection tests) | 266 | 265 | 0 | 1 (symlink test needs Windows Developer Mode; runs on CI) |
+| API (pytest, not live, incl. 4 fault-injection tests and 23 computer-use tests) | 289 | 288 | 0 | 1 (symlink test needs Windows Developer Mode; runs on CI) |
 | API live: Checkpoint 6 three-agent run on the local model, re-run Phase 9 | 1 | 1 | 0 | 0 |
 | API live (local model, voice, backup), re-run Phase 9 | 3 | 3 | 0 | 0 |
-| Web (vitest) | 79 | 79 | 0 | 0 |
-| E2E (Playwright + axe), full suite | 81 | 78 | 1 | 2 (by design); the 1 failure was load-related (PC out of RAM) and passed on re-run, see PHASE_09 |
+| Web (vitest) | 82 | 82 | 0 | 0 |
+| Desktop shell (node --test; Electron smoke run locally) | 6 | 6 | 0 | 0 |
+| E2E (Playwright + axe), full suite | 83 | 80 | 1 | 2 (by design); the 1 failure was a proxy 500 under low RAM (no 5xx in the API log) and passed on re-run, see PHASE_10 |
 | Web build | 1 | 1 | 0 | 0 |
 
 ## Known defects
@@ -51,12 +52,11 @@ _Last updated: 2026-12-26_
 
 ## Architecture decisions
 
-[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway · [ADR 0008](../adr/0008-reliability.md) reliability · [ADR 0009](../adr/0009-collaborative-workspace.md) collaborative workspace · [ADR 0010](../adr/0010-forge.md) JARVIS Forge
+[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway · [ADR 0008](../adr/0008-reliability.md) reliability · [ADR 0009](../adr/0009-collaborative-workspace.md) collaborative workspace · [ADR 0010](../adr/0010-forge.md) JARVIS Forge · [ADR 0011](../adr/0011-computer-use.md) computer use
 
 ## Next implementation steps
 
-1. Phase 10: computer use and desktop app.
-2. Phase 11: Gmail (needs your Google OAuth client).
+1. Phase 11: Gmail. The integration, mocks and tests can be built now; going live needs your Google OAuth client and consent.
 
 ## Waiting on you (optional, not blocking)
 
@@ -64,5 +64,6 @@ _Last updated: 2026-12-26_
 - Backups: schedule `scripts\backup.ps1` nightly in Task Scheduler (README → Backups) and choose an off-site location for copies. Optionally set `JARVIS_BACKUP_PASSPHRASE`.
 - Forge: open **Forge**, start a small Python build, read the plan and approve it. With the 3B local model it may stop with "needs attention"; that is reported honestly.
 - Workspace: open **Workspace**, create a project and ask the agents to write and test something; approve the test run when asked.
+- Computer use: open **Computer**, switch it on, and ask in Agents "Open notepad and type a shopping list" (Notepad itself was not part of the automated tests; Windows 11 Store apps vary). Try **Stop now**. Optional: `cd apps\desktop; npm install; npm start` for the desktop app and its Ctrl+Shift+F12 stop.
 - Voice with your real microphone: try it once in Settings → Voice and a conversation (automated tests use a simulated microphone).
 - Cloud models: add `GEMINI_API_KEY`, `OPENROUTER_API_KEY` or `XAI_API_KEY` to `.env` if you want them. Local chat works without them.

@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -104,6 +104,18 @@ class Settings(BaseSettings):
     workspace_python: str | None = Field(default=None, alias="JARVIS_WORKSPACE_PYTHON")
     workspace_command_timeout: int = Field(default=60, ge=5, le=300, alias="JARVIS_WORKSPACE_COMMAND_TIMEOUT")
 
+    # ---- Computer use (Phase 10, ADR 0011). Off until the owner turns it on in Settings. ----
+    # Apps JARVIS may open (keys of computer.policy.APPS), comma-separated.
+    computer_apps: Annotated[list[str], NoDecode] = Field(
+        default=["notepad", "calculator", "paint"], alias="JARVIS_COMPUTER_APPS"
+    )
+    # Screenshots and other computer-use evidence; empty = data/computer next to .env.
+    computer_data_dir: Path | None = Field(default=None, alias="JARVIS_COMPUTER_DATA_DIR")
+    computer_browser_headed: bool = Field(default=False, alias="JARVIS_COMPUTER_BROWSER_HEADED")
+    computer_idle_minutes: int = Field(default=10, ge=1, le=240, alias="JARVIS_COMPUTER_IDLE_MINUTES")
+    # TEST ONLY: adds the "testpad" window (tests/fixtures/testpad.ps1) to the apps. Refused outside tests.
+    computer_test_app: bool = Field(default=False, alias="JARVIS_COMPUTER_TEST_APP")
+
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
     # crashed or was killed) is picked up again by the sweeper.
@@ -143,6 +155,13 @@ class Settings(BaseSettings):
             return json.loads(value) if value.strip() else {}
         return value
 
+    @field_validator("computer_apps", mode="before")
+    @classmethod
+    def _split_apps(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [a.strip().lower() for a in value.split(",") if a.strip()]
+        return value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -157,6 +176,8 @@ class Settings(BaseSettings):
             raise ValueError("JARVIS_SECRET_KEY must be at least 32 characters")
         if self.voice_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_VOICE_FAKE is for automated tests only (needs JARVIS_ENV=test)")
+        if self.computer_test_app and self.env is not Environment.TEST:
+            raise ValueError("JARVIS_COMPUTER_TEST_APP is for automated tests only (needs JARVIS_ENV=test)")
         if self.embed_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_EMBED_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.env is Environment.PRODUCTION:
@@ -172,6 +193,13 @@ class Settings(BaseSettings):
             return self.workspace_root
         base = ENV_FILE.parent if ENV_FILE is not None else Path.cwd()
         return base / "data" / "workspaces"
+
+    @property
+    def effective_computer_dir(self) -> Path:
+        if self.computer_data_dir is not None:
+            return self.computer_data_dir
+        base = ENV_FILE.parent if ENV_FILE is not None else Path.cwd()
+        return base / "data" / "computer"
 
     @property
     def effective_voice_model_dir(self) -> Path:

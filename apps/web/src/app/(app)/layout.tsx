@@ -8,10 +8,23 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { Topbar } from "@/components/shell/topbar";
 import { auth, settings } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { computer, desktopBridge } from "@/lib/computer";
 import { useMotionPrefs } from "@/lib/motion-prefs";
 import { NotificationsProvider } from "@/lib/notifications-context";
 import { useTheme } from "@/lib/theme";
 import { VoiceProvider } from "@/lib/voice-context";
+
+/** In the JARVIS desktop app, its emergency-stop shortcut and tray item stop computer use at once. */
+function EmergencyStop() {
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    return bridge.onEmergencyStop(() => {
+      void computer.stop().catch(() => undefined);
+    });
+  }, []);
+  return null;
+}
 
 /** Applies the server-side preferences once per sign-in so every device looks the same. */
 function PreferencesSync() {
@@ -59,6 +72,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <NotificationsProvider>
       <VoiceProvider>
       <PreferencesSync />
+      <EmergencyStop />
       <a
         href="#main"
         className="sr-only z-50 rounded bg-accent px-3 py-2 text-accent-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3"

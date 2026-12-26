@@ -50,29 +50,38 @@ class Decision:
     reason: str
 
 
-def authorize(agent: AgentSpec, tool_name: str, args: dict[str, Any], *, auto_reversible: bool) -> Decision:
+def authorize(
+    agent: AgentSpec,
+    tool_name: str,
+    args: dict[str, Any],
+    *,
+    auto_reversible: bool,
+    level: int | None = None,
+) -> Decision:
+    """`level`: the level judged on the real target by the tool's `assess` hook (never below its own)."""
     tool = TOOLS.get(tool_name)
     if tool is None:
         return Decision("deny", 0, f"There is no tool called '{tool_name}'.")
+    effective = max(tool.level, level or 0)
     if tool_name not in agent.tools:
-        return Decision("deny", tool.level, f"The {agent.title} is not allowed to use '{tool_name}'.")
-    if tool.level > agent.max_level:
+        return Decision("deny", effective, f"The {agent.title} is not allowed to use '{tool_name}'.")
+    if effective > agent.max_level:
         return Decision(
             "deny",
-            tool.level,
-            f"'{tool_name}' is level {tool.level}; the {agent.title} may go up to L{agent.max_level}.",
+            effective,
+            f"'{tool_name}' is level {effective} here; the {agent.title} may go up to L{agent.max_level}.",
         )
     if tool.blocked is not None:
-        return Decision("deny", tool.level, f"Not available: {tool.blocked}")
-    if tool.level >= 2:
+        return Decision("deny", effective, f"Not available: {tool.blocked}")
+    if effective >= 2:
         why = sensitive_reason(json.dumps(args, ensure_ascii=False))
         if why:
-            return Decision("deny", tool.level, f"Refused by security policy: {why}.")
-    if tool.level == 1:
+            return Decision("deny", effective, f"Refused by security policy: {why}.")
+    if effective == 1:
         return Decision("allow", 1, "Read-only.")
-    if tool.level == 2 and auto_reversible:
+    if effective == 2 and auto_reversible:
         return Decision("allow", 2, "Reversible; you allow agents to make reversible changes.")
-    return Decision("approval", tool.level, "Needs your approval.")
+    return Decision("approval", effective, "Needs your approval.")
 
 
 def args_hash(tool: str, args: dict[str, Any]) -> str:
@@ -91,8 +100,10 @@ async def request_approval(
     args: dict[str, Any],
     run_id: uuid.UUID | None = None,
     step_id: uuid.UUID | None = None,
+    level: int | None = None,
 ) -> Approval:
     spec = TOOLS[tool]
+    effective = max(spec.level, level or 0)
     summary = (spec.summarize(args) or f"Run {tool}")[:300]
     approval = Approval(
         id=uuid.uuid4(),
@@ -103,9 +114,9 @@ async def request_approval(
         tool=tool,
         arguments=args,
         args_hash=args_hash(tool, args),
-        level=spec.level,
+        level=effective,
         summary=summary,
-        confirm_code="".join(secrets.choice(_CODE_ALPHABET) for _ in range(6)) if spec.level >= 4 else None,
+        confirm_code="".join(secrets.choice(_CODE_ALPHABET) for _ in range(6)) if effective >= 4 else None,
         status="pending",
         expires_at=datetime.now(UTC) + APPROVAL_TTL,
     )

@@ -16,6 +16,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "Reliability", phase: 7, status: "live", note: "resumes interrupted agent runs; pauses failing models" },
   { name: "Collaborative workspace", phase: 8, status: "live", note: "documents, code, commands, preview and agents in one project" },
   { name: "JARVIS Forge", phase: 9, status: "live", note: "plans, builds and tests software milestone by milestone; you approve the plan" },
+  { name: "Computer use", phase: 10, status: "live", note: "browser, apps, files and commands; off until you turn it on" },
   { name: "Gmail", phase: 11, status: "planned" },
   { name: "GitHub", phase: 12, status: "planned" },
   { name: "Finance (statement import)", phase: 13, status: "planned" },

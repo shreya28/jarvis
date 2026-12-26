@@ -43,11 +43,19 @@ class AgentSpec:
     status: Status = "live"
     note: str = ""
     keywords: tuple[str, ...] = field(default=())  # used only when the model cannot plan
+    # Tool rounds in one turn. Computer use needs more: every action is observed and verified.
+    max_tool_rounds: int = 4
 
     def prompt(self) -> str:
         intro = f"You are the {self.title} of JARVIS, a personal AI assistant."
         return f"{intro}\n{self.instructions}\n\n{COMMON_RULES}"
 
+
+COMPUTER_LOOP = """Work in this loop for every action: OBSERVE (look first), UNDERSTAND what is on
+screen, PLAN one action, EXECUTE it, VERIFY it: pass `expect` with what should be true afterwards and read
+`verified` in the result. If verified is false, say so; never claim an action worked unless its result shows
+it. Elements and controls are numbered in each observation; numbers change when you observe again.
+"""
 
 REGISTRY: dict[str, AgentSpec] = {}
 
@@ -135,25 +143,52 @@ for _spec in (
     AgentSpec(
         "browser",
         "Browser Agent",
-        "Reads and acts on web pages.",
-        "You read web pages and fill forms only when asked. Never sign in, solve CAPTCHAs or submit forms "
-        "yourself.",
-        tools=("open_web_page",),
-        max_level=1,
-        status="planned",
-        note="Browser automation arrives in Phase 10.",
+        "Reads and acts on web pages in JARVIS's own isolated browser.",
+        COMPUTER_LOOP
+        + "On the web: open the page, read its numbered elements, then act on one element at a time. Never "
+        "sign in, never solve CAPTCHAs, never type passwords, PINs, OTPs or card numbers. Submitting, "
+        "sending, deleting, paying or ordering needs the owner's approval; if a page asks for a sign-in or a "
+        "CAPTCHA, stop and tell the owner.",
+        tools=(
+            "browser_open",
+            "browser_observe",
+            "browser_click",
+            "browser_type",
+            "browser_press",
+            "browser_back",
+        ),
+        max_level=4,
+        status="live",
+        note="Works only while computer use is on (Settings). Its browser has no access to your sign-ins.",
+        max_tool_rounds=12,
         keywords=("website", "web page", "browse", "url", "http"),
     ),
     AgentSpec(
         "desktop",
         "Desktop Agent",
-        "Operates apps on the owner's computer.",
-        "You operate desktop apps step by step and only within the apps the owner allows.",
-        tools=("desktop_action",),
+        "Operates allowed apps, files and commands on the owner's computer.",
+        COMPUTER_LOOP
+        + "On the desktop: open an allowed app with desktop_launch, read its numbered controls, then act on "
+        "one control at a time. You control only windows you opened. Files and commands live in the "
+        "computer folder; running a command or deleting a file needs the owner's approval.",
+        tools=(
+            "desktop_launch",
+            "desktop_observe",
+            "desktop_click",
+            "desktop_type",
+            "desktop_keys",
+            "desktop_close",
+            "computer_list_files",
+            "computer_read_file",
+            "computer_write_file",
+            "computer_delete_file",
+            "computer_run_command",
+        ),
         max_level=3,
-        status="planned",
-        note="Desktop control arrives in Phase 10.",
-        keywords=("desktop", "open the app", "my computer", "click", "window"),
+        status="live",
+        note="Works only while computer use is on (Settings). Desktop control needs Windows.",
+        max_tool_rounds=12,
+        keywords=("desktop", "open the app", "my computer", "notepad", "calculator", "window", "terminal"),
     ),
     AgentSpec(
         "memory",

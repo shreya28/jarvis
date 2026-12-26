@@ -2,6 +2,27 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.10.0] — 2026-12-26
+
+### Added — Phase 10 (computer use)
+- Computer use, **off until you turn it on** (Computer page). The Browser and Desktop agents are now live; chat never gets these tools. See ADR 0011.
+- Browser Agent: JARVIS's own headless Chromium (Playwright), a fresh profile per owner with no access to your sign-ins, downloads off. Tools: open a page, observe it (address, title, text and numbered elements), type, press elements and keys, go back.
+- Desktop Agent: opens only allow-listed apps (`JARVIS_COMPUTER_APPS`, default Notepad, Calculator, Paint) and controls only windows it opened itself, through Windows UI Automation patterns (no blind clicks); keys go only to its own window in front, from an allow-list. Files and commands live in a per-owner **Computer** workspace project (versions, timeline and the Phase 8 command allow-list).
+- OBSERVE → UNDERSTAND → PLAN → EXECUTE → VERIFY: every action observes again afterwards and checks an optional `expect` (text shown, address, title, field value, exit code, file content). The result says verified, check failed or not checked; it never claims more.
+- Permission tiers judged on the real target: pressing an element is L2, L3 if it submits, sends or deletes, L4 if it pays, orders or transfers (approval plus a typed code). The element's label is bound into the approval and checked again at the moment of acting. Running a command, deleting a file and closing a window are L3.
+- Never: signing in, CAPTCHAs, one-time codes, passwords, PINs or card numbers (refused by field type, label and content), non-web addresses (`file:`, `javascript:`), Windows-key or Alt shortcuts, apps not on the list, windows JARVIS did not open.
+- Evidence: every action (done, failed or refused) is recorded with its arguments, level, the state afterwards, the checks and a screenshot (kept on disk, last 300 per owner, served only to their owner).
+- Emergency stop: **Stop now** (Computer page), the tray item or Ctrl+Shift+F12 in the desktop app turns computer use off at once, ends the session, closes the browser and releases the windows. Sessions also end after 10 minutes idle (`JARVIS_COMPUTER_IDLE_MINUTES`).
+- JARVIS desktop app (`apps/desktop`, Electron): a window around the JARVIS web app with context isolation, a sandboxed renderer and no Node in the page; navigation locked to JARVIS (other links open in your browser); only the microphone is granted; tray, single instance, Ctrl+Shift+Space to show. No installer yet.
+- Web: **Computer** page (switch, status, permission tiers, live action log with checks and screenshots).
+
+### Changed
+- The permission gateway accepts a level judged by a tool's `assess` hook (never below the tool's own level); approvals store that level.
+- Agents can have more tool rounds per turn (computer agents: 12; others stay at 4).
+
+### Fixed
+- Chromium shutdown on Windows could take 40 s; the stop no longer waits for it.
+
 ## [0.9.0] — 2026-12-26
 
 ### Added — Phase 9 (JARVIS Forge)

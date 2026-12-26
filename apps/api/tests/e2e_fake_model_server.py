@@ -48,6 +48,21 @@ CALC_TEST = "from calc import add\n\n\ndef test_add() -> None:\n    assert add(2
 README = "# Calculator\n\n`add(a, b)` returns the sum of two numbers. Run the tests with `pytest`.\n"
 
 
+# Checkpoint 10: a page for the Browser agent, served by this test server so nothing leaves the machine.
+NOTES_PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>Sample notes</title></head><body>
+<h1>Sample notes</h1><label for="note">Note</label><input id="note">
+<button type="button"
+  onclick="document.getElementById('out').textContent='Saved: '+note.value">Add note</button>
+<p id="out">Nothing saved</p></body></html>"""
+
+
+def ref_of(observation: dict[str, Any], label: str) -> int:
+    for item in observation.get("elements") or []:
+        if item.get("label") == label:
+            return int(item["ref"])
+    return 1
+
+
 def chunk(delta: dict[str, Any], finish: str | None = None) -> dict[str, Any]:
     return {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
 
@@ -71,6 +86,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"models": [{"name": MODEL, "capabilities": ["completion", "tools"]}]})
         elif self.path == "/v1/models":
             self._json({"data": [{"id": MODEL}]})
+        elif self.path == "/e2e/notes":
+            raw = NOTES_PAGE.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
         else:
             self._json({"error": "not found"}, 404)
 
@@ -152,6 +174,24 @@ class Handler(BaseHTTPRequestHandler):
                     call("write_file", {"path": "README.md", "content": README})
                 else:
                     result("README.md written.")
+            elif system.startswith("You are the planner") and "notes page" in lowered:
+                task = "Save 'Buy milk' on the sample notes page."
+                steps = [{"id": "s1", "agent": "browser", "task": task}]
+                say(json.dumps({"steps": steps}))
+            elif agent and agent.group(1) == "Browser":
+                page = f"http://127.0.0.1:{self.server.server_address[1]}/e2e/notes"
+                seen = json.loads(last.get("content") or "{}") if after_tool else {}
+                if tools_done == 0:
+                    call("browser_open", {"url": page, "expect": {"title_contains": "Sample notes"}})
+                elif tools_done == 1:
+                    expect = {"value_equals": "Buy milk"}
+                    args = {"ref": ref_of(seen, "Note"), "text": "Buy milk", "expect": expect}
+                    call("browser_type", args)
+                elif tools_done == 2:
+                    args = {"ref": ref_of(seen, "Add note"), "expect": {"text_present": "Saved: Buy milk"}}
+                    call("browser_click", args)
+                else:
+                    result("Saved “Buy milk” on the notes page; the check passed.")
             elif system.startswith("You are the planner"):
                 if "forget" in lowered:
                     steps = [{"id": "s1", "agent": "memory", "task": "Forget the owner's home city."}]
@@ -176,6 +216,8 @@ class Handler(BaseHTTPRequestHandler):
             elif system.startswith("You are the Core Agent of JARVIS.\nWrite the final answer"):
                 if "calculator" in lowered:
                     say("**Done.** calc.py, its test and the README are in the project.")
+                elif "notes page" in lowered:
+                    say("**Done.** The note is saved on the page, and the browser checked it.")
                 else:
                     say("**Done.** Your week is planned and the reminder is set.")
             elif agent and agent.group(1) == "Memory":

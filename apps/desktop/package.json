@@ -1,0 +1,20 @@
+{
+  "name": "jarvis-desktop",
+  "version": "0.10.0",
+  "private": true,
+  "description": "JARVIS desktop shell: a secure Electron window around the JARVIS web app, with a tray and an emergency stop for computer use.",
+  "main": "src/main.js",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "test:smoke": "node --test test/smoke/*.test.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "electron": "45.8.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
