@@ -112,3 +112,36 @@ def new_refresh_token() -> str:
 
 def hash_refresh_token(token: str) -> bytes:
     return hashlib.sha256(token.encode("utf-8")).digest()
+
+
+def create_preview_token(
+    user_id: uuid.UUID, project_id: uuid.UUID, secret: str, ttl_minutes: int = 10
+) -> str:
+    """Short-lived token that lets a sandboxed iframe load one workspace project's files (ADR 0009 §6)."""
+    now = datetime.now(UTC)
+    payload = {
+        "iss": _ISSUER,
+        "sub": str(user_id),
+        "pid": str(project_id),
+        "typ": "preview",
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=ttl_minutes)).timestamp()),
+    }
+    return jwt.encode(payload, secret, algorithm=_ALGORITHM)
+
+
+def decode_preview_token(token: str, secret: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+    """(user id, project id) for a valid preview token, else None. Access tokens are not accepted."""
+    try:
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=[_ALGORITHM],
+            issuer=_ISSUER,
+            options={"require": ["exp", "iat", "sub", "pid", "typ", "iss"]},
+        )
+        if payload.get("typ") != "preview":
+            return None
+        return uuid.UUID(payload["sub"]), uuid.UUID(payload["pid"])
+    except (jwt.PyJWTError, ValueError, KeyError):
+        return None

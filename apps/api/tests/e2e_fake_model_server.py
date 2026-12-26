@@ -17,6 +17,12 @@ Agents (Phase 6), recognised by their system prompt:
   * Productivity Agent   → calls create_reminder (L2), then reports (after 8 s when the goal says
                            "slowly", so fault tests can kill the API between the change and the report)
   * other agents         → a short structured result; QA review approves; the summary says "Done"
+
+Workspace (Phase 8), when the planner or agent is told it works in a "Workspace project":
+  * planner              → Coding Agent (calc.py + its test, then runs the tests), then Document Agent
+  * Coding Agent         → write_file calc.py, write_file test_calc.py (L2), run_command pytest (L3, waits
+                           for approval), then reports
+  * Document Agent       → write_file README.md, then reports
 """
 
 from __future__ import annotations
@@ -29,6 +35,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 MODEL = "e2e-scripted-model"
+CALC = "def add(a: int, b: int) -> int:\n    return a + b\n"
+CALC_TEST = "from calc import add\n\n\ndef test_add() -> None:\n    assert add(2, 3) == 5\n"
+README = "# Calculator\n\n`add(a, b)` returns the sum of two numbers. Run the tests with `pytest`.\n"
 
 
 def chunk(delta: dict[str, Any], finish: str | None = None) -> dict[str, Any]:
@@ -94,10 +103,42 @@ class Handler(BaseHTTPRequestHandler):
 
         agent = re.match(r"You are the (\w+) Agent of JARVIS, a personal", system)
         after_tool = last.get("role") == "tool"
+        # Planners get the project in the goal; agents get it in their system prompt.
+        in_project = "Workspace project" in user_text or "Workspace project" in system
+        tools_done = sum(1 for m in messages if m.get("role") == "tool")
 
         try:
             lowered = user_text.lower()
-            if system.startswith("You are the planner"):
+            if system.startswith("You are the planner") and in_project:
+                steps = [
+                    {
+                        "id": "s1",
+                        "agent": "coding",
+                        "task": "Write add(a, b) in calc.py with a pytest test, then run the tests.",
+                    },
+                    {
+                        "id": "s2",
+                        "agent": "document",
+                        "task": "Write README.md for the calculator.",
+                        "depends_on": ["s1"],
+                    },
+                ]
+                say(json.dumps({"steps": steps}))
+            elif agent and in_project and agent.group(1) == "Coding":
+                if tools_done == 0:
+                    call("write_file", {"path": "calc.py", "content": CALC})
+                elif tools_done == 1:
+                    call("write_file", {"path": "test_calc.py", "content": CALC_TEST})
+                elif tools_done == 2:
+                    call("run_command", {"command": "pytest -q -p no:cacheprovider"})
+                else:
+                    result("calc.py and test_calc.py are written; the test run result is in the timeline.")
+            elif agent and in_project and agent.group(1) == "Document":
+                if tools_done == 0:
+                    call("write_file", {"path": "README.md", "content": README})
+                else:
+                    result("README.md written.")
+            elif system.startswith("You are the planner"):
                 if "forget" in lowered:
                     steps = [{"id": "s1", "agent": "memory", "task": "Forget the owner's home city."}]
                 else:
@@ -119,7 +160,10 @@ class Handler(BaseHTTPRequestHandler):
             elif system.startswith("You are the QA Agent of JARVIS.\nReview"):
                 say(json.dumps({"approved": True, "issues": [], "notes": "The plan answers the goal."}))
             elif system.startswith("You are the Core Agent of JARVIS.\nWrite the final answer"):
-                say("**Done.** Your week is planned and the reminder is set.")
+                if "calculator" in lowered:
+                    say("**Done.** calc.py, its test and the README are in the project.")
+                else:
+                    say("**Done.** Your week is planned and the reminder is set.")
             elif agent and agent.group(1) == "Memory":
                 if after_tool:
                     result("Asked to delete the home city memory; waiting for approval.")

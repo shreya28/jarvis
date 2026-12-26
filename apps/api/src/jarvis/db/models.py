@@ -8,5 +8,6 @@ from jarvis.modules.conversations import models as _conversations  # noqa: F401
 from jarvis.modules.memory import models as _memory  # noqa: F401
 from jarvis.modules.notifications import models as _notifications  # noqa: F401
 from jarvis.modules.settings import models as _settings  # noqa: F401
+from jarvis.modules.workspace import models as _workspace  # noqa: F401
 
 metadata = Base.metadata

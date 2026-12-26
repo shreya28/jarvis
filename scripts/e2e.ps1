@@ -39,6 +39,9 @@ $env:JARVIS_DEFAULT_MODEL = ""
 $env:JARVIS_VOICE_FAKE = "true"
 # Offline hash embeddings for memory search (test-only, refused outside JARVIS_ENV=test).
 $env:JARVIS_EMBED_FAKE = "true"
+# Workspace projects created by the tests go to a throwaway folder, never your data\workspaces.
+$env:JARVIS_WORKSPACE_ROOT = Join-Path $env:TEMP "jarvis-e2e-workspaces"
+if (Test-Path $env:JARVIS_WORKSPACE_ROOT) { Remove-Item -Recurse -Force $env:JARVIS_WORKSPACE_ROOT }
 # Native tools (Alembic, Node) write info and warnings to stderr. From here on, failures are
 # detected by exit code, so PowerShell must not treat stderr lines as terminating errors.
 $ErrorActionPreference = "Continue"

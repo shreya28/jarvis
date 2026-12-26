@@ -74,6 +74,10 @@ class AgentRun(Base):
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resumed_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
     last_resumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Workspace (Phase 8): a run started from a project may use that project's files.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspace_projects.id", ondelete="SET NULL"), index=True
+    )
 
 
 class AgentStep(Base):

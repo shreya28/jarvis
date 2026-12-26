@@ -21,6 +21,20 @@ SECURITY_HEADERS: list[tuple[bytes, bytes]] = [
     (b"cross-origin-opener-policy", b"same-origin"),
     (b"permissions-policy", b"camera=(), geolocation=(), microphone=()"),
 ]
+# The workspace preview is shown in an iframe on the JARVIS page itself; it carries its own sandbox CSP.
+PREVIEW_PREFIX = "/api/v1/workspace/preview/"
+PREVIEW_HEADERS = [
+    (b"x-frame-options", b"SAMEORIGIN") if name == b"x-frame-options" else (name, value)
+    for name, value in SECURITY_HEADERS
+]
+
+
+def loggable_path(path: str) -> str:
+    """The request path with the workspace preview token removed (it grants read access to a project)."""
+    if path.startswith(PREVIEW_PREFIX):
+        rest = path[len(PREVIEW_PREFIX) :].split("/", 1)
+        return PREVIEW_PREFIX + "<token>" + ("/" + rest[1] if len(rest) > 1 else "")
+    return path
 
 
 class RequestContextMiddleware:
@@ -47,7 +61,8 @@ class RequestContextMiddleware:
                 status = message["status"]
                 headers = list(message.get("headers", []))
                 headers.append((b"x-request-id", request_id.encode()))
-                headers.extend(SECURITY_HEADERS)
+                preview = str(scope.get("path", "")).startswith(PREVIEW_PREFIX)
+                headers.extend(PREVIEW_HEADERS if preview else SECURITY_HEADERS)
                 message["headers"] = headers
             await send(message)
 
@@ -59,7 +74,7 @@ class RequestContextMiddleware:
                 log.info(
                     "request",
                     method=scope.get("method"),
-                    path=path,
+                    path=loggable_path(path),
                     status=status,
                     duration_ms=round((time.perf_counter() - start) * 1000, 1),
                 )

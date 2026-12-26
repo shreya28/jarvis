@@ -1,6 +1,6 @@
 {
   "name": "jarvis-web",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3040",
@@ -11,6 +11,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
+    "@uiw/react-codemirror": "^4.25.15",
     "clsx": "^2.1.1",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",

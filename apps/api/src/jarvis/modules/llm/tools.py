@@ -34,6 +34,10 @@ class ToolContext:
     timezone: str
     embedder: Any = None  # memory.embeddings.Embedder; None means full-text memory search only
     actor: str = "chat"  # "chat" or the agent's name, recorded with anything a tool changes
+    # Workspace (Phase 8): set when an agent run was started from a project.
+    project_id: uuid.UUID | None = None
+    run_id: uuid.UUID | None = None
+    workspace: Any = None  # workspace.commands.RunnerConfig
 
 
 ToolFn = Callable[[ToolContext, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -283,6 +287,171 @@ async def _save_procedure(ctx: ToolContext, args: dict[str, Any]) -> dict[str, A
     return {"saved": changed, "name": proc.name, "version": proc.version}
 
 
+# ---------------------------------------------------------------- workspace (Phase 8, ADR 0009)
+
+READ_LIMIT = 40_000
+COMMAND_OUTPUT_LIMIT = 8_000
+
+
+async def _project(ctx: ToolContext) -> Any:
+    from jarvis.modules.workspace.models import WorkspaceProject
+
+    if ctx.project_id is None or ctx.workspace is None:
+        return None
+    project = await ctx.session.get(WorkspaceProject, ctx.project_id)
+    if project is None or project.user_id != ctx.user_id:
+        return None
+    return project
+
+
+_NO_PROJECT = {
+    "error": "This task was not started from a workspace project, so there are no files to work on."
+}
+
+
+async def _workspace_call(ctx: ToolContext, fn: Callable[[Any], Awaitable[dict[str, Any]]]) -> dict[str, Any]:
+    from jarvis.core.errors import JarvisError
+
+    project = await _project(ctx)
+    if project is None:
+        return _NO_PROJECT
+    try:
+        return await fn(project)
+    except JarvisError as exc:
+        await ctx.session.rollback()
+        return {"error": exc.detail}
+
+
+async def _list_files(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.workspace.service import list_files
+
+    async def go(project: Any) -> dict[str, Any]:
+        files = await list_files(ctx.session, ctx.workspace.root, project)
+        return {"files": [{"path": f.path, "size": f.size, "language": f.language} for f in files[:300]]}
+
+    return await _workspace_call(ctx, go)
+
+
+async def _read_file(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.workspace.service import read_file
+
+    async def go(project: Any) -> dict[str, Any]:
+        path, content, version = await read_file(
+            ctx.session, ctx.workspace.root, project, str(args.get("path", ""))
+        )
+        await ctx.session.commit()
+        out: dict[str, Any] = {"path": path, "version": version, "content": content[:READ_LIMIT]}
+        if len(content) > READ_LIMIT:
+            out["note"] = f"Showing the first {READ_LIMIT} characters of {len(content)}."
+        return out
+
+    return await _workspace_call(ctx, go)
+
+
+async def _search_files(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.workspace.service import search
+
+    async def go(project: Any) -> dict[str, Any]:
+        return {"matches": search(ctx.workspace.root, project, str(args.get("query", "")))}
+
+    return await _workspace_call(ctx, go)
+
+
+async def _write_file(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.workspace.service import write_file
+
+    async def go(project: Any) -> dict[str, Any]:
+        content = args.get("content")
+        if not isinstance(content, str):
+            return {"error": "content must be the full text of the file"}
+        row = await write_file(
+            ctx.session,
+            ctx.workspace.root,
+            project,
+            str(args.get("path", "")),
+            content,
+            actor=ctx.actor,
+            run_id=ctx.run_id,
+        )
+        await ctx.session.commit()
+        return {"written": row.path, "version": row.version, "operation": row.operation, "bytes": row.size}
+
+    return await _workspace_call(ctx, go)
+
+
+async def _replace_in_file(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.workspace.service import read_file, write_file
+
+    async def go(project: Any) -> dict[str, Any]:
+        find, replace = args.get("find"), args.get("replace")
+        if not isinstance(find, str) or not find or not isinstance(replace, str):
+            return {"error": "find (non-empty) and replace must be text"}
+        path, content, version = await read_file(
+            ctx.session, ctx.workspace.root, project, str(args.get("path", ""))
+        )
+        count = content.count(find)
+        if count != 1:
+            return {
+                "error": f"The text to find appears {count} times in {path}; it must appear exactly once."
+            }
+        row = await write_file(
+            ctx.session,
+            ctx.workspace.root,
+            project,
+            path,
+            content.replace(find, replace, 1),
+            actor=ctx.actor,
+            base_version=version,
+            run_id=ctx.run_id,
+        )
+        await ctx.session.commit()
+        return {"edited": row.path, "version": row.version}
+
+    return await _workspace_call(ctx, go)
+
+
+async def _delete_file(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.workspace.service import delete_file
+
+    async def go(project: Any) -> dict[str, Any]:
+        row = await delete_file(
+            ctx.session,
+            ctx.workspace.root,
+            project,
+            str(args.get("path", "")),
+            actor=ctx.actor,
+            run_id=ctx.run_id,
+        )
+        await ctx.session.commit()
+        return {"deleted": row.path, "restorable_version": row.version}
+
+    return await _workspace_call(ctx, go)
+
+
+async def _run_command(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from jarvis.modules.workspace import commands
+
+    async def go(project: Any) -> dict[str, Any]:
+        row, plan = await commands.create(
+            ctx.session,
+            project,
+            str(args.get("command", "")),
+            ctx.workspace,
+            actor=ctx.actor,
+            run_id=ctx.run_id,
+        )
+        await ctx.session.commit()
+        if plan is None:
+            return {"error": row.output.strip()}
+        row = await commands.execute(ctx.session, project, row, plan, ctx.workspace)
+        output = row.output
+        if len(output) > COMMAND_OUTPUT_LIMIT:
+            output = "…" + output[-COMMAND_OUTPUT_LIMIT:]
+        return {"command": row.command, "status": row.status, "exit_code": row.exit_code, "output": output}
+
+    return await _workspace_call(ctx, go)
+
+
 async def _unavailable(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:  # never reached: gateway
     return {"error": "This integration is not connected."}
 
@@ -421,6 +590,79 @@ TOOLS: dict[str, Tool] = {
             _forget_memory,
             summarize=lambda a: f"Permanently delete the memory about “{_s(a, 'subject')}”",
         ),
+        # ---- Workspace (Phase 8): only for agent runs started from a project.
+        Tool(
+            "list_files",
+            "List the files in the workspace project this task belongs to. Read-only.",
+            {"type": "object", "properties": {}},
+            1,
+            _list_files,
+        ),
+        Tool(
+            "read_file",
+            "Read a text file from the workspace project. Read-only.",
+            {
+                "type": "object",
+                "properties": {"path": {"type": "string", "description": "e.g. src/app.py"}},
+                "required": ["path"],
+            },
+            1,
+            _read_file,
+        ),
+        Tool(
+            "search_files",
+            "Find lines containing some text across the project's files. Read-only.",
+            {"type": "object", "properties": {"query": _TEXT}, "required": ["query"]},
+            1,
+            _search_files,
+        ),
+        Tool(
+            "write_file",
+            "Create a file or replace its whole content in the workspace project. Every version is kept, "
+            "so the owner can undo it.",
+            {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "relative path, e.g. src/app.py"},
+                    "content": {"type": "string", "description": "the complete new content of the file"},
+                },
+                "required": ["path", "content"],
+            },
+            2,
+            _write_file,
+            summarize=lambda a: (
+                f"Write the file {_s(a, 'path')} ({len(str(a.get('content', '')).splitlines())} lines)"
+            ),
+        ),
+        Tool(
+            "replace_in_file",
+            "Replace one exact piece of text in a project file (it must appear exactly once). Reversible.",
+            {
+                "type": "object",
+                "properties": {"path": _TEXT, "find": _TEXT, "replace": _TEXT},
+                "required": ["path", "find", "replace"],
+            },
+            2,
+            _replace_in_file,
+            summarize=lambda a: f"Edit the file {_s(a, 'path')}",
+        ),
+        Tool(
+            "delete_file",
+            "Delete a file from the workspace project. Needs the owner's approval.",
+            {"type": "object", "properties": {"path": _TEXT}, "required": ["path"]},
+            3,
+            _delete_file,
+            summarize=lambda a: f"Delete the file {_s(a, 'path')}",
+        ),
+        Tool(
+            "run_command",
+            "Run one allowed command in the project folder, e.g. 'pytest -q', 'python app.py', 'npm test', "
+            "'git status'. No pipes or chaining. Needs the owner's approval every time.",
+            {"type": "object", "properties": {"command": _TEXT}, "required": ["command"]},
+            3,
+            _run_command,
+            summarize=lambda a: f"Run the command “{_s(a, 'command', 200)}” in the project folder",
+        ),
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
         _blocked("web_search", "Search the web.", 1, "Web research arrives in Phase 16.", {"query": _TEXT}),
         _blocked(
@@ -476,11 +718,24 @@ TOOLS: dict[str, Tool] = {
 }
 
 
-def tool_schemas(names: list[str] | None = None, max_level: int = 1) -> list[dict[str, Any]]:
-    """Schemas offered to a model: chat gets runnable L1 tools; agents get their own list."""
+# Tools that only work inside a workspace project; offered only to agent runs started from one.
+WORKSPACE_TOOLS = frozenset(
+    {"list_files", "read_file", "search_files", "write_file", "replace_in_file", "delete_file", "run_command"}
+)
+
+
+def tool_schemas(
+    names: list[str] | None = None, max_level: int = 1, *, in_project: bool = False
+) -> list[dict[str, Any]]:
+    """Schemas offered to a model: chat gets runnable L1 tools; agents get their own list.
+
+    Workspace file tools are left out unless the run works in a project, so a model is never offered a
+    tool that can only fail.
+    """
+    usable = [n for n in (names if names is not None else TOOLS) if in_project or n not in WORKSPACE_TOOLS]
     if names is None:
-        return [t.schema() for t in TOOLS.values() if t.level <= max_level and t.blocked is None]
-    return [TOOLS[n].schema() for n in names if n in TOOLS]
+        return [TOOLS[n].schema() for n in usable if TOOLS[n].level <= max_level and TOOLS[n].blocked is None]
+    return [TOOLS[n].schema() for n in usable if n in TOOLS]
 
 
 def parse_args(raw_args: str) -> dict[str, Any]:

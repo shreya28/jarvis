@@ -31,6 +31,8 @@ from jarvis.modules.settings.router import router as settings_router
 from jarvis.modules.system.router import router as system_router
 from jarvis.modules.voice.engines import VoiceService
 from jarvis.modules.voice.router import router as voice_router
+from jarvis.modules.workspace import events as workspace_events
+from jarvis.modules.workspace.router import router as workspace_router
 
 API_V1 = "/api/v1"
 
@@ -53,10 +55,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.agent_locks = {}
         # Durable agent runs: resume work left by a crashed or restarted worker, then keep sweeping.
         app.state.sweeper = asyncio.create_task(sweeper(app.state, lambda: deps_from_state(app.state)))
+        workspace_events.hub().start(settings.redis_url.get_secret_value())
         log.info("startup", version=__version__, env=settings.env.value)
         try:
             yield
         finally:
+            await workspace_events.hub().stop()
             app.state.sweeper.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await app.state.sweeper
@@ -102,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(voice_router)
     v1.include_router(memory_router)
     v1.include_router(agents_router)
+    v1.include_router(workspace_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

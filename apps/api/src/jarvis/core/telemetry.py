@@ -81,7 +81,8 @@ def instrument(app: FastAPI) -> None:
         app,
         tracer_provider=_tracer_provider,
         meter_provider=_meter_provider,
-        excluded_urls="health/live,health/ready",
+        # Preview URLs carry a short-lived access token; keep them out of spans.
+        excluded_urls="health/live,health/ready,api/v1/workspace/preview/",
     )
 
 

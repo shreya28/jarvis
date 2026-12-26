@@ -45,7 +45,19 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      // Everything except the workspace preview, which FastAPI serves with its own sandbox CSP
+      // (frame-ancestors 'self') so the workspace page can show it in an iframe.
+      { source: "/((?!api/v1/workspace/preview/).*)", headers: securityHeaders },
+      {
+        source: "/api/v1/workspace/preview/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
   },
 };
 

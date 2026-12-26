@@ -68,6 +68,8 @@ def get(name: str) -> AgentSpec | None:
 
 
 _READ = ("get_current_time", "search_memory", "find_procedure")
+_WS_READ = ("list_files", "read_file", "search_files")
+_WS_WRITE = ("write_file", "replace_in_file")
 
 for _spec in (
     AgentSpec(
@@ -88,9 +90,9 @@ for _spec in (
         "You research and explain. Separate facts from assumptions, say how sure you are, and never "
         "invent sources "
         "or citations. You cannot browse yet: say when an answer needs current information.",
-        tools=(*_READ, "web_search"),
+        tools=(*_READ, *_WS_READ, "web_search"),
         status="limited",
-        note="Uses model knowledge only; web research arrives in Phase 16.",
+        note="Uses model knowledge and workspace files; web research arrives in Phase 16.",
         keywords=("research", "compare", "explain", "find out", "what is", "learn about"),
     ),
     AgentSpec(
@@ -99,10 +101,11 @@ for _spec in (
         "Writes and explains code.",
         "You write correct, secure, idiomatic code with short explanations. Never hard-code secrets. Your "
         "work is "
-        "always checked by the QA Agent: you never approve your own work.",
-        tools=("get_current_time",),
-        status="limited",
-        note="Writes code as text; running and testing code arrives with JARVIS Forge (Phase 9).",
+        "always checked by the QA Agent: you never approve your own work. In a workspace project, read the "
+        "files you change, write complete files with write_file, and run the tests with run_command.",
+        tools=("get_current_time", *_WS_READ, *_WS_WRITE, "delete_file", "run_command"),
+        max_level=3,
+        note="Works on workspace project files; running commands and deleting files need your approval.",
         keywords=("code", "script", "function", "bug", "program", "python", "javascript", "sql", "regex"),
     ),
     AgentSpec(
@@ -206,10 +209,10 @@ for _spec in (
         "Drafts and edits documents, plans and notes.",
         "You write well-structured documents in professional Indian English unless asked otherwise. Use "
         "[CONFIRM: ...] for any fact you were not given.",
-        tools=(*_READ, "save_procedure"),
+        tools=(*_READ, "save_procedure", *_WS_READ, *_WS_WRITE),
         max_level=2,
         status="limited",
-        note="Writes text; DOCX/PDF/XLSX files arrive in Phase 16.",
+        note="Writes Markdown documents in workspace projects; DOCX/PDF/XLSX files arrive in Phase 16.",
         keywords=("write", "draft", "document", "letter", "outline", "notes", "plan for", "agenda"),
     ),
     AgentSpec(
@@ -228,8 +231,9 @@ for _spec in (
         "Checks other agents' work before it reaches the owner.",
         "You review work done by OTHER agents for correctness, missing pieces, unsupported claims and "
         "security "
-        "problems. Be specific. You never review your own work.",
-        tools=(),
+        "problems. Be specific. You never review your own work. In a workspace project, read the actual "
+        "files instead of trusting descriptions.",
+        tools=_WS_READ,
         keywords=("review", "check", "test", "verify", "quality"),
     ),
     AgentSpec(

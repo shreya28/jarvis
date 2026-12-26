@@ -6,6 +6,7 @@ import asyncio
 import os
 import secrets
 import sys
+import tempfile
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
@@ -56,6 +57,8 @@ def _test_settings(**overrides: object) -> Settings:
         "breaker_failure_threshold": 50,
         # Recovery sweeps run only when a test calls them (fault tests use short leases explicitly).
         "agent_sweep_seconds": 300,
+        # Workspace projects live in a throwaway folder, never in the developer's data/ folder.
+        "workspace_root": Path(tempfile.gettempdir()) / "jarvis-test-workspaces",
         **overrides,
     }
     return base.model_copy(update=data)

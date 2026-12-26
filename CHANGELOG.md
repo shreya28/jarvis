@@ -2,6 +2,23 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.8.0] — 2026-12-26
+
+### Added — Phase 8 (collaborative workspace)
+- Workspace projects: each is a folder on this PC (`JARVIS_WORKSPACE_ROOT`, default `data\workspaces`), started blank or from a Python, web page or research template. See ADR 0009.
+- Versioned files: every save, rename, delete, restore and command-made change is a full version with who made it (you, an agent, a command or an edit outside JARVIS). Any version can be compared or restored.
+- Collaboration by merge: a save names the version it started from. If the file moved on, nothing is overwritten; JARVIS returns a three-way merge (combined when the edits touch different lines, marked when they overlap) for you to check. Edits made outside JARVIS are detected and recorded first.
+- Live project socket: open windows see file changes, command output and who has which file open at once, across API processes through Redis.
+- Command runner: allow-listed commands only (python, pytest, node, `npm test`/`npm run`, local git, ls, cat), no shell, no chaining or redirects, a minimal environment without JARVIS settings or keys, git kept out of the JARVIS repository, time and output limits. Labelled "not a sandbox".
+- Sandboxed preview: HTML pages served under a 10-minute preview link with a CSP sandbox (scripts run; no network, no JARVIS session), shown in an iframe.
+- Agents in projects: runs can be started on a project; agents read and search files (L1), write and edit them (L2) and ask before deleting a file or running a command (L3). Versions and commands record which run made them. QA review now sees the files actually changed and the real command output.
+- Web: Workspace page (projects) and project page with file explorer and search, code editor (CodeMirror) and Markdown document editor with live preview, merge dialog, terminal, preview, agent panel (start runs, approve, save a result as a document) and timeline with diffs and restore.
+
+### Changed
+- Workspace file tools are offered to agents only in runs started from a project.
+- Commands use JARVIS's Python with pytest plugin auto-loading switched off, so a project's tests do not load JARVIS's own test plugins.
+- Three-way merge treats CRLF and LF line endings as the same and keeps the file's own style.
+
 ## [0.7.0] — 2026-12-24
 
 ### Added — Phase 7 (reliability)

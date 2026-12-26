@@ -2,7 +2,7 @@
 
 JARVIS is a personal AI operating system: a local-first core that will understand, remember, research, build and act on the owner's behalf — with every consequential action gated by explicit approval.
 
-> **Status (2026-12-24): Phase 7 — Reliability complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
+> **Status (2026-12-26): Phase 8 — Collaborative workspace complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. In the Workspace you and the agents write documents and code together in project folders, run tests, preview web pages and see every change. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
 
 ## What works today
 
@@ -12,9 +12,10 @@ JARVIS is a personal AI operating system: a local-first core that will understan
 - **Memory**: learns lasting facts from what you say (never secrets), hybrid search by meaning and keyword with local embeddings, versioned history with sources, procedures, past-conversation search, encrypted export/import, and database backups that are checked by restoring them.
 - **Agents**: 15 specialised agents on LangGraph (Core, Research, Coding, GitHub, Email, Browser, Desktop, Memory, Finance, Commerce, Career, Document, Security, QA, Productivity). The Core Agent plans, independent steps run in parallel, results are handed on and reviewed by the QA Agent, failures are retried and taken over. Every tool call goes through one permission gateway (L1 read-only → L4 money/external); destructive actions need your approval, and money or external actions also need a typed code. Agents whose integrations are not built yet are marked “Not connected”.
 - **Reliability**: agent runs survive crashes and restarts (they resume where they stopped, without repeating changes), a failing model provider is paused and the fallback used, database or Redis outages give clear "unavailable" answers and recover without a restart, and everything is traced with OpenTelemetry (kept local unless you point it at a collector). Settings → Reliability shows the state.
+- **Workspace**: projects as folders on this PC with a file explorer, code editor and Markdown document editor, versioned files (who changed what, compare, restore), safe merging when two people or agents edit the same file, an allow-listed command runner (not a sandbox, and labelled so), a sandboxed web preview, live updates between windows, and agents that read, write and test code in the project, asking before running commands or deleting files.
 - **Voice**: push-to-talk (hold or click the mic), local speech-to-text (faster-whisper), spoken replies (Piper) you can interrupt, optional wake word (openWakeWord), microphone choice, and a red “Mic on” indicator with one-click mute whenever the microphone is open.
 - **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
-- **Tests**: 185 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), and live checks of the local model, voice engines and backup restore), 55 frontend unit tests, 73 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
+- **Tests**: 240 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), the workspace (merges, command runner isolation, sandboxed preview, agents writing and testing code), and live checks of the local model, voice engines and backup restore), 73 frontend unit tests, 79 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
 
 Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 
@@ -75,6 +76,15 @@ JARVIS refuses to store passwords, PINs, OTPs, card, bank or ID numbers, even if
 4. **All agents** lists every agent, its tools, the highest level it may request, and which integrations are not connected yet. The switch “Allow reversible changes without asking” controls L2 actions such as saving a memory or a reminder.
 
 With the local 3B model, planning is sometimes unusable; JARVIS then picks agents by keywords and says so on the run. A larger local model or a cloud key plans better.
+
+## Using the workspace
+
+1. Open **Workspace**, press **New project** and pick a starting point (blank, Python, web page or research). The project is a folder under `data\workspaces` (change it with `JARVIS_WORKSPACE_ROOT`).
+2. Edit files on the left: code in the code editor, `.md` documents with a live preview (**Write / Split / Read**). **Ctrl+S** saves; every save is a version.
+3. If the file changed since you opened it (an agent, a command, another window or an editor outside JARVIS), saving shows the merge: combined automatically when the changes touch different lines, marked for you to resolve when they overlap. Nothing is overwritten silently.
+4. **Agents**: describe what you want (for example "Write a function and its tests, then run the tests"). Agents write files on their own; running a command or deleting a file waits for your approval in the same panel. A written result can be saved as a document.
+5. **Terminal** runs allow-listed commands in the project folder: python, pytest, node, `npm test`/`npm run`, local git, ls, cat. No pipes, redirects or chaining; JARVIS settings and keys are not passed in. It is **not a sandbox**: commands run as you on this PC.
+6. **Preview** shows the project's HTML pages in a sandbox (scripts run, no network, no access to JARVIS) and reloads when files change. **Timeline** lists every change, command and agent run, with diffs and restore.
 
 ## Reliability and tracing
 

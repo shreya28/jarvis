@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -98,6 +98,12 @@ class Settings(BaseSettings):
     # TEST ONLY: scripted voice engines for automated tests. Refused outside JARVIS_ENV=test.
     voice_fake: bool = Field(default=False, alias="JARVIS_VOICE_FAKE")
 
+    # ---- Workspace (Phase 8). Projects are folders under this root; history is in the database. ----
+    workspace_root: Path | None = Field(default=None, alias="JARVIS_WORKSPACE_ROOT")
+    # Interpreter for `python` in the command runner; empty = the one running JARVIS.
+    workspace_python: str | None = Field(default=None, alias="JARVIS_WORKSPACE_PYTHON")
+    workspace_command_timeout: int = Field(default=60, ge=5, le=300, alias="JARVIS_WORKSPACE_COMMAND_TIMEOUT")
+
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
     # crashed or was killed) is picked up again by the sweeper.
@@ -159,6 +165,13 @@ class Settings(BaseSettings):
             if self.enable_docs:
                 raise ValueError("API docs must be disabled in production")
         return self
+
+    @property
+    def effective_workspace_root(self) -> Path:
+        if self.workspace_root is not None:
+            return self.workspace_root
+        base = ENV_FILE.parent if ENV_FILE is not None else Path.cwd()
+        return base / "data" / "workspaces"
 
     @property
     def effective_voice_model_dir(self) -> Path:

@@ -57,6 +57,7 @@ class RunCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     goal: str = Field(min_length=3, max_length=2000)
     model_ref: str | None = Field(default=None, max_length=160, pattern=MODEL_REF)
+    project_id: uuid.UUID | None = None  # start the run in a workspace project (Phase 8)
 
 
 class StepOut(BaseModel):
@@ -107,6 +108,7 @@ class RunOut(BaseModel):
     agents: list[str]
     resumed_count: int = 0
     last_resumed_at: datetime | None = None
+    project_id: uuid.UUID | None = None
 
 
 class RunDetail(RunOut):
@@ -184,6 +186,7 @@ def _run_out(run: AgentRun, agents: list[str]) -> dict[str, Any]:
         "agents": agents,
         "resumed_count": run.resumed_count,
         "last_resumed_at": run.last_resumed_at,
+        "project_id": run.project_id,
     }
 
 
@@ -241,8 +244,18 @@ async def start_run(
         raise RateLimited(f"{MAX_ACTIVE_RUNS} agent runs are already working. Wait for one to finish.")
     row = await session.get(UserSettings, user.id)
     prefs = SettingsData.model_validate(row.data if row else {})
+    if body.project_id is not None:
+        from jarvis.modules.workspace.service import get_project
+
+        await get_project(session, user.id, body.project_id)
     chain = await _chain(settings, prefs, body.model_ref)
-    run = AgentRun(user_id=user.id, goal=body.goal.strip(), status="planning", model_chain=chain)
+    run = AgentRun(
+        user_id=user.id,
+        goal=body.goal.strip(),
+        status="planning",
+        model_chain=chain,
+        project_id=body.project_id,
+    )
     session.add(run)
     await session.flush()
     audit.record(session, "agents.started", user.id, run_id=str(run.id))
@@ -256,15 +269,17 @@ async def start_run(
 
 @router.get("/agents/runs", response_model=RunList)
 async def list_runs(
-    user: CurrentUser, session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 30
+    user: CurrentUser,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    project_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
+    owned = AgentRun.user_id == user.id
+    where = owned if project_id is None else owned & (AgentRun.project_id == project_id)
     runs = list(
         (
             await session.execute(
-                select(AgentRun)
-                .where(AgentRun.user_id == user.id)
-                .order_by(AgentRun.created_at.desc())
-                .limit(limit)
+                select(AgentRun).where(where).order_by(AgentRun.created_at.desc()).limit(limit)
             )
         ).scalars()
     )

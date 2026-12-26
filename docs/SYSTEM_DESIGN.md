@@ -140,6 +140,34 @@ See [ADR 0006](adr/0006-long-term-memory.md).
 - **Fault injection** (`tests/test_faults.py`, marker `fault`): a TCP proxy cuts Postgres or Redis mid-test; a real
   API process is hard-killed mid-run and restarted.
 
+## 10a. Collaborative workspace **(built, Phase 8 — see ADR 0009)** {#workspace}
+
+- **Storage** (`modules/workspace`): a project is a folder `JARVIS_WORKSPACE_ROOT/<project id>` (default
+  `data/workspaces`). Tables `workspace_projects`, `workspace_file_versions` (full content per version, sha256,
+  operation, actor, `run_id`, `command_id`), `workspace_commands`; `agent_runs.project_id`.
+- **Paths** (`paths.py`): relative only; no `..`, drive letters, `~`, dot-names, reserved Windows names or ignored
+  folders (`.git`, `node_modules`, `.venv`, …); symlinks and junctions refused. Limits: 1 MiB per file, 2000 files,
+  50 MiB per project.
+- **Writes** (`service.py`): per-project lock; edits made outside JARVIS are recorded as `external` versions first;
+  a save names `base_version`, and a mismatch raises `409 edit-conflict` carrying the current text and a line-based
+  three-way merge (`merge.py`, git-style markers, CRLF/LF-insensitive). Files are written atomically (temp file +
+  `os.replace`).
+- **Live** (`events.py`, `WS /workspace/projects/{id}/live`): per-project subscriber queues in each process plus Redis
+  pub/sub (`jarvis:ws:<project>`) between processes. Events: `file_changed`, `command_started`, `command_output`,
+  `command_finished`, `presence`. Socket auth is the first message (access token), with the Origin check shared with
+  voice (`core/ws.py`).
+- **Commands** (`commands.py`): parsed with `shlex`, no shell; allow-list python/pytest/node/`npm test`/`npm run`,
+  local git (no remotes, no `-c`/`-C`/`--exec`…), builtins ls/cat/pwd. Minimal environment (no JARVIS settings or
+  keys), `GIT_CEILING_DIRECTORIES` at the workspace root, process-tree kill on timeout
+  (`JARVIS_WORKSPACE_COMMAND_TIMEOUT`, 60 s), 256 KB output cap, two at a time per project. Files the command
+  changed are recorded with actor `command`. **Not a sandbox.**
+- **Preview:** `POST /preview-token` gives a 10-minute preview JWT (`typ: preview`); `GET /workspace/preview/{token}/…`
+  serves files with a CSP sandbox (`allow-scripts allow-forms allow-modals`, `connect-src 'none'`,
+  `frame-ancestors 'self'`) and `X-Frame-Options: SAMEORIGIN` for that path only.
+- **Agents:** tools `list_files`, `read_file`, `search_files` (L1), `write_file`, `replace_in_file` (L2),
+  `delete_file`, `run_command` (L3), offered only in runs with a project. Planner and steps get a project summary;
+  QA review gets the files changed (latest version per path) and the command output as evidence.
+
 ## 11. Integrations **(planned, Phases 11–16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Google Pay transaction history, Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

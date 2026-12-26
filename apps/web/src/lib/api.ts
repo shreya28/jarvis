@@ -579,17 +579,24 @@ export type AgentRun = {
   agents: string[];
   resumed_count: number;
   last_resumed_at: string | null;
+  /** Set when the run works on a workspace project's files (Phase 8). */
+  project_id?: string | null;
 };
 export type AgentRunDetail = AgentRun & { steps: AgentStep[]; approvals: Approval[] };
 
 export const agents = {
   list: () => api<Agent[]>("/api/v1/agents"),
-  runs: (limit = 30) => api<{ items: AgentRun[] }>(`/api/v1/agents/runs${qs({ limit })}`),
+  runs: (limit = 30, projectId?: string) =>
+    api<{ items: AgentRun[] }>(`/api/v1/agents/runs${qs({ limit, project_id: projectId })}`),
   run: (id: string) => api<AgentRunDetail>(`/api/v1/agents/runs/${id}`),
-  start: (goal: string, modelRef?: string | null) =>
+  start: (goal: string, modelRef?: string | null, projectId?: string | null) =>
     api<AgentRun>("/api/v1/agents/runs", {
       method: "POST",
-      body: JSON.stringify(modelRef ? { goal, model_ref: modelRef } : { goal }),
+      body: JSON.stringify({
+        goal,
+        ...(modelRef ? { model_ref: modelRef } : {}),
+        ...(projectId ? { project_id: projectId } : {}),
+      }),
     }),
   cancel: (id: string) => api<AgentRun>(`/api/v1/agents/runs/${id}/cancel`, { method: "POST" }),
 };

@@ -240,6 +240,29 @@ async def _prefs(session: AsyncSession, user_id: uuid.UUID) -> dict[str, Any]:
     return dict(row.data) if row else {}
 
 
+def runner_config(settings: Settings) -> Any:
+    from jarvis.modules.workspace.commands import RunnerConfig
+
+    return RunnerConfig(
+        root=settings.effective_workspace_root,
+        python=settings.workspace_python,
+        timeout=settings.workspace_command_timeout,
+    )
+
+
+async def _project_context(deps: Deps, session: AsyncSession, project_id: uuid.UUID) -> str:
+    from jarvis.modules.workspace.models import WorkspaceProject
+    from jarvis.modules.workspace.service import project_summary
+
+    project = await session.get(WorkspaceProject, project_id)
+    if project is None:
+        return "The workspace project this run was started from no longer exists."
+    return (
+        project_summary(deps.settings.effective_workspace_root, project)
+        + "\nUse the workspace tools (list_files, read_file, write_file…) to work on these files."
+    )
+
+
 def _context_block(goal: str, deps_out: list[tuple[AgentStep, dict[str, Any]]]) -> str:
     lines = [f"The owner's overall goal: {goal}"]
     if deps_out:
@@ -279,10 +302,13 @@ def build_graph(deps: Deps) -> Any:
             existing = (await session.execute(select(AgentStep.id).where(AgentStep.run_id == run_id))).first()
             if existing is not None or run.status == "cancelled":
                 return {}
+            goal_text = run.goal
+            if run.project_id is not None:
+                goal_text += "\n\n" + await _project_context(deps, session, run.project_id)
             text, _, error = await _complete(
                 deps,
                 run.model_chain,
-                [{"role": "system", "content": planner_prompt()}, {"role": "user", "content": run.goal}],
+                [{"role": "system", "content": planner_prompt()}, {"role": "user", "content": goal_text}],
             )
             planned = parse_plan(text or "")
             run.plan_source = "model" if planned else "fallback"
@@ -427,6 +453,8 @@ async def _execute_step(deps: Deps, run_id: uuid.UUID, step_id: uuid.UUID) -> st
         )
         handed = [(s, s.output or {}) for s in sorted(earlier, key=lambda s: s.position)]
         context = _context_block(run.goal, handed)
+        if run.project_id is not None:
+            context += "\n\n" + await _project_context(deps, session, run.project_id)
 
         spec = REGISTRY.get(step.agent) or REGISTRY["core"]
         text, model_ref, error = await _attempts(deps, session, run, step, spec, context, step.task, prefs)
@@ -492,6 +520,9 @@ async def _attempts(
             timezone=str(prefs.get("timezone") or "Asia/Kolkata"),
             embedder=deps.embedder,
             actor=spec.name,
+            project_id=run.project_id,
+            run_id=run.id,
+            workspace=runner_config(deps.settings),
         )
         runner = _gateway_runner(
             session, run, step, spec, ctx, auto_reversible=bool(prefs.get("agents_auto_reversible", True))
@@ -515,7 +546,7 @@ async def _attempts(
                 {"role": "user", "content": attempt_task},
             ],
             tool_ctx=ctx,
-            tools=tool_schemas(list(spec.tools)),
+            tools=tool_schemas(list(spec.tools), in_project=run.project_id is not None),
             runner=runner,
         )
         if text is not None:
@@ -653,6 +684,50 @@ def _work_text(steps: list[AgentStep]) -> str:
     return "\n\n".join(parts)
 
 
+async def _workspace_evidence(session: AsyncSession, run: AgentRun) -> str:
+    """For runs in a project: the files the agents actually changed and the real command output, so QA
+    checks the work itself rather than the agents' description of it."""
+    if run.project_id is None:
+        return ""
+    from jarvis.modules.workspace.models import CommandRun, FileVersion
+
+    versions = list(
+        (
+            await session.execute(
+                select(FileVersion)
+                .where(FileVersion.run_id == run.id)
+                .order_by(FileVersion.created_at.desc())
+            )
+        ).scalars()
+    )
+    latest: dict[str, Any] = {}
+    for v in versions:
+        latest.setdefault(v.path, v)
+    commands = list(
+        (
+            await session.execute(
+                select(CommandRun).where(CommandRun.run_id == run.id).order_by(CommandRun.created_at)
+            )
+        ).scalars()
+    )
+    if not latest and not commands:
+        return "\n\nEvidence from the workspace: no files were changed and no commands were run."
+    parts = ["\n\nEvidence from the workspace (the real files and command output, not the agents' claims):"]
+    budget = 12_000
+    for path, v in sorted(latest.items()):
+        body = "(deleted)" if v.deleted else v.content[:3000]
+        parts.append(f"### File {path} (v{v.version}, by {v.actor})\n```\n{body}\n```")
+        budget -= len(body)
+        if budget <= 0:
+            parts.append("(more files changed; not shown)")
+            break
+    for c in commands:
+        parts.append(
+            f"### Command `{c.command}`: {c.status} (exit {c.exit_code})\n```\n{c.output[-2000:]}\n```"
+        )
+    return "\n".join(parts)
+
+
 async def review_run(deps: Deps, run_id: uuid.UUID) -> None:
     async with deps.db.sessionmaker() as session:
         run = await session.get(AgentRun, run_id)
@@ -670,7 +745,11 @@ async def review_run(deps: Deps, run_id: uuid.UUID) -> None:
                 run.model_chain,
                 [
                     {"role": "system", "content": REVIEW_PROMPT},
-                    {"role": "user", "content": f"Goal: {run.goal}\n\n{_work_text(work)}"},
+                    {
+                        "role": "user",
+                        "content": f"Goal: {run.goal}\n\n{_work_text(work)}"
+                        + await _workspace_evidence(session, run),
+                    },
                 ],
             )
             verdict = parse_review(text or "")
@@ -798,12 +877,16 @@ async def settle_approval(deps: Deps, approval_id: uuid.UUID) -> None:
         run_id = approval.run_id
         user_id = approval.user_id
         prefs = await _prefs(session, user_id)
+        owning_run = await session.get(AgentRun, run_id)
         ctx = ToolContext(
             session=session,
             user_id=user_id,
             timezone=str(prefs.get("timezone") or "Asia/Kolkata"),
             embedder=deps.embedder,
             actor=approval.agent,
+            project_id=owning_run.project_id if owning_run else None,
+            run_id=run_id,
+            workspace=runner_config(deps.settings),
         )
         if approval.status == "approved":
             ok, result = await gateway.execute_approved(session, approval_id, ctx)

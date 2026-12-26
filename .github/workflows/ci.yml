@@ -103,6 +103,7 @@ jobs:
       OLLAMA_BASE_URL: http://127.0.0.1:11500  # scripted test-only model server, see apps/api/tests/e2e_fake_model_server.py
       JARVIS_VOICE_FAKE: "true"  # scripted test-only voice engines (refused outside JARVIS_ENV=test)
       JARVIS_EMBED_FAKE: "true"  # offline hash embeddings for memory search (test-only)
+      JARVIS_WORKSPACE_ROOT: /tmp/jarvis-e2e-workspaces  # throwaway folder for workspace projects
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
