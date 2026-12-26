@@ -23,6 +23,9 @@ Workspace (Phase 8), when the planner or agent is told it works in a "Workspace 
   * Coding Agent         → write_file calc.py, write_file test_calc.py (L2), run_command pytest (L3, waits
                            for approval), then reports
   * Document Agent       → write_file README.md, then reports
+
+Forge (Phase 9), role agents recognised by "You are the Forge <Role> of JARVIS": the scripted temperature
+converter build in tests/forge_script.py (a deliberate first-round bug, a fix round, two milestones).
 """
 
 from __future__ import annotations
@@ -33,6 +36,11 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+
+try:  # run as a script from tests/ (E2E) or imported as tests.e2e_fake_model_server
+    from forge_script import forge_reply
+except ImportError:  # pragma: no cover
+    from tests.forge_script import forge_reply
 
 MODEL = "e2e-scripted-model"
 CALC = "def add(a: int, b: int) -> int:\n    return a + b\n"
@@ -109,7 +117,13 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             lowered = user_text.lower()
-            if system.startswith("You are the planner") and in_project:
+            forge = forge_reply(system, user_text, tools_done)
+            if forge is not None:
+                if forge[0] == "say":
+                    say(forge[1])
+                else:
+                    call(forge[1], forge[2])  # type: ignore[misc]
+            elif system.startswith("You are the planner") and in_project:
                 steps = [
                     {
                         "id": "s1",

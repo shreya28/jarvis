@@ -2,6 +2,21 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.9.0] — 2026-12-26
+
+### Added — Phase 9 (JARVIS Forge)
+- Forge builds: describe software and Forge runs the spec's 12-step loop on a new workspace project: specification → architecture → milestones → **your approval** → project structure → for each milestone implement → run the tests → review → fix → docs → checkpoint → security review. See ADR 0010.
+- Nine role agents with their own roster (the 15 JARVIS agents are unchanged): Architect, Frontend, Backend, Database, AI, DevOps and QA Engineers (read and write project files), and the Security Engineer and Code Reviewer (read-only). None can delete files or run commands.
+- Plan approval bound to the exact plan: approving sends a hash of the specification, architecture, milestones and test command; a changed or forged plan is refused (`409`). Before approval the gateway refuses every change by a role agent. You can ask for a revised plan (up to 5 times).
+- Forge itself runs the approved test command (allow-list checked, first word pytest / `python -m pytest` / `npm test` / `node --test`) and local git, recorded as actor `forge`.
+- Deterministic milestone gate: complete only when the test command exited 0, the runner reported passed tests and no failures, and the Code Reviewer approved with every acceptance criterion confirmed. Otherwise the reasons and the test output go to the engineers for a fix round (3 at most), then the build stops and asks you. A model saying "done" never completes a milestone.
+- Checkpoint report per milestone (`forge/checkpoints/MNN.md`) with all nine mandatory sections, assembled from recorded test runs, file versions and reviews; one git commit per completed milestone; `forge/REPORT.md`; `HANDOFF.md` so any developer or coding tool (Claude Code, Antigravity or another) can continue from the folder.
+- Durable builds: leases and the sweeper resume an interrupted build at its stage (3 restarts at most); retry after a failure; cancel.
+- Web: **Forge** page (builds, new build, the team) and a build page with the workflow stepper, plan review (approve or revise), milestones with test rounds and checkpoint reports, the security review and a live timeline. Workspace labels Forge's work ("Forge Backend Engineer created …", "JARVIS Forge ran pytest …").
+
+### Changed
+- Agent leases (`claim`, `release`, `heartbeat`) take the table as a parameter so Forge builds reuse them.
+
 ## [0.8.0] — 2026-12-26
 
 ### Added — Phase 8 (collaborative workspace)

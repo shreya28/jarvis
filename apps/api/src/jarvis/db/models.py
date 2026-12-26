@@ -5,6 +5,7 @@ from jarvis.modules.agents import models as _agents  # noqa: F401
 from jarvis.modules.audit import models as _audit  # noqa: F401
 from jarvis.modules.auth import models as _auth  # noqa: F401
 from jarvis.modules.conversations import models as _conversations  # noqa: F401
+from jarvis.modules.forge import models as _forge  # noqa: F401
 from jarvis.modules.memory import models as _memory  # noqa: F401
 from jarvis.modules.notifications import models as _notifications  # noqa: F401
 from jarvis.modules.settings import models as _settings  # noqa: F401

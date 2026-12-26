@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CAPABILITIES, INTEGRATIONS } from "@/lib/capabilities";
 
 describe("capability registry", () => {
-  it("never marks a phase live before its checkpoint (currently Phase 8)", () => {
+  it("never marks a phase live before its checkpoint (currently Phase 9)", () => {
     const live = CAPABILITIES.filter((c) => c.status === "live").map((c) => c.phase);
-    expect(Math.max(...live)).toBeLessThanOrEqual(8);
+    expect(Math.max(...live)).toBeLessThanOrEqual(9);
   });
   it("flags integrations without an authorised API as blocked", () => {
     const blocked = INTEGRATIONS.filter((i) => i.status === "blocked").map((i) => i.id);

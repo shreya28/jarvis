@@ -168,6 +168,23 @@ See [ADR 0006](adr/0006-long-term-memory.md).
   `delete_file`, `run_command` (L3), offered only in runs with a project. Planner and steps get a project summary;
   QA review gets the files changed (latest version per path) and the command output as evidence.
 
+## 10b. JARVIS Forge **(built, Phase 9 — see ADR 0010)** {#forge}
+
+- **Model:** `forge_builds` (status, stage, spec, architecture, test command, approved plan hash, lease columns),
+  `forge_milestones` (goal, roles, acceptance criteria, round, test history, checkpoint report, commit) and
+  `forge_events` (the timeline). A build owns one workspace project; one live build per project, two per owner.
+- **Stages:** specification → architecture → milestones → plan_review (stops; owner approves with the plan hash or
+  asks for a revision) → structure (DevOps; `git init`) → per milestone implement → test → review → fix (≤ 3 rounds)
+  → docs → checkpoint → … → security → done. `needs_attention` stops the build until the owner retries.
+- **Roles:** nine `AgentSpec`s outside the agent registry; tools are the workspace file tools only (read, or read and
+  write); every call goes through `gateway.authorize` with `auto_reversible` true only after approval, and an
+  "approval" outcome counts as a refusal. Forge (actor `forge`) runs the test command and local git through the
+  workspace command runner.
+- **Gate:** `logic.read_test_output` parses pytest, node and Jest/Vitest summaries; `milestone_passes` needs exit 0,
+  passed > 0 with no failures, and a reviewer approval covering every acceptance criterion. Checkpoint reports and
+  `HANDOFF.md` are built from recorded data, never from model text.
+- **Durability:** the Phase 7 lease helpers with `model=ForgeBuild`; a sweeper resumes lapsed builds (≤ 3 restarts).
+
 ## 11. Integrations **(planned, Phases 11–16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Google Pay transaction history, Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

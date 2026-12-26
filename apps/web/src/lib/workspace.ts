@@ -1,6 +1,7 @@
 /** Workspace API client (Phase 8, ADR 0009): projects, files, history, commands, preview and live events. */
 
 import { api, ApiError, getAccessToken, raw, refreshSession, toProblem } from "@/lib/api";
+import { roleTitle } from "@/lib/forge";
 
 export type Template = "blank" | "python" | "web" | "research";
 export type Project = { id: string; name: string; description: string; created_at: string; updated_at: string };
@@ -216,6 +217,8 @@ const FIXED_ACTORS: Record<string, string> = {
 
 /** "You", "Coding Agent", "A command"… */
 export function actorLabel(actor: string, agentTitles: Record<string, string> = {}): string {
+  if (actor === "forge") return "JARVIS Forge";
+  if (actor.startsWith("forge-")) return `Forge ${roleTitle(actor)}`;
   return FIXED_ACTORS[actor] ?? agentTitles[actor] ?? `${actor.charAt(0).toUpperCase()}${actor.slice(1)} Agent`;
 }
 

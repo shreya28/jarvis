@@ -235,6 +235,9 @@ async def _complete(
     return None, None, "The model returned nothing."
 
 
+complete = _complete  # public name for other engines (JARVIS Forge) that run agents the same way
+
+
 async def _prefs(session: AsyncSession, user_id: uuid.UUID) -> dict[str, Any]:
     row = await session.get(UserSettings, user_id)
     return dict(row.data) if row else {}

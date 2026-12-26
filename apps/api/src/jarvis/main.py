@@ -22,6 +22,8 @@ from jarvis.modules.agents.orchestrator import deps_from_state, sweeper
 from jarvis.modules.agents.router import router as agents_router
 from jarvis.modules.auth.router import router as auth_router
 from jarvis.modules.conversations.router import router as conversations_router
+from jarvis.modules.forge import engine as forge_engine
+from jarvis.modules.forge.router import router as forge_router
 from jarvis.modules.health.router import router as health_router
 from jarvis.modules.llm.router import router as llm_router
 from jarvis.modules.memory.embeddings import make_embedder
@@ -55,15 +57,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.agent_locks = {}
         # Durable agent runs: resume work left by a crashed or restarted worker, then keep sweeping.
         app.state.sweeper = asyncio.create_task(sweeper(app.state, lambda: deps_from_state(app.state)))
+        # Forge builds are durable the same way (ADR 0010).
+        app.state.forge_sweeper = asyncio.create_task(
+            forge_engine.sweeper(app.state, lambda: deps_from_state(app.state))
+        )
         workspace_events.hub().start(settings.redis_url.get_secret_value())
         log.info("startup", version=__version__, env=settings.env.value)
         try:
             yield
         finally:
             await workspace_events.hub().stop()
-            app.state.sweeper.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await app.state.sweeper
+            for sweep in (app.state.sweeper, app.state.forge_sweeper):
+                sweep.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await sweep
             pending = list(app.state.background_tasks)
             for task in pending:
                 task.cancel()
@@ -107,6 +114,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(memory_router)
     v1.include_router(agents_router)
     v1.include_router(workspace_router)
+    v1.include_router(forge_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app
