@@ -28,6 +28,8 @@ from jarvis.modules.forge import engine as forge_engine
 from jarvis.modules.forge.router import router as forge_router
 from jarvis.modules.health.router import router as health_router
 from jarvis.modules.llm.router import router as llm_router
+from jarvis.modules.mail import service as mail
+from jarvis.modules.mail.router import router as mail_router
 from jarvis.modules.memory.embeddings import make_embedder
 from jarvis.modules.memory.router import router as memory_router
 from jarvis.modules.notifications.router import router as notifications_router
@@ -66,13 +68,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Computer use (ADR 0011): off per owner until turned on; idle sessions close their browser.
         computer.configure(settings)
         app.state.computer_sweeper = asyncio.create_task(computer.idle_sweeper(app.state.db))
+        # Gmail (ADR 0012): due follow-up reminders become notifications.
+        mail.configure(settings)
+        app.state.mail_sweeper = asyncio.create_task(mail.follow_up_sweeper(app.state.db))
         workspace_events.hub().start(settings.redis_url.get_secret_value())
         log.info("startup", version=__version__, env=settings.env.value)
         try:
             yield
         finally:
             await workspace_events.hub().stop()
-            for sweep in (app.state.sweeper, app.state.forge_sweeper, app.state.computer_sweeper):
+            for sweep in (
+                app.state.sweeper,
+                app.state.forge_sweeper,
+                app.state.computer_sweeper,
+                app.state.mail_sweeper,
+            ):
                 sweep.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await sweep
@@ -122,6 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(workspace_router)
     v1.include_router(forge_router)
     v1.include_router(computer_router)
+    v1.include_router(mail_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

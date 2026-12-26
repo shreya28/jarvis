@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -116,6 +116,29 @@ class Settings(BaseSettings):
     # TEST ONLY: adds the "testpad" window (tests/fixtures/testpad.ps1) to the apps. Refused outside tests.
     computer_test_app: bool = Field(default=False, alias="JARVIS_COMPUTER_TEST_APP")
 
+    # ---- Gmail (Phase 11, ADR 0012). Needs the owner's own Google OAuth client; empty = not configured. ----
+    google_client_id: str = Field(default="", alias="JARVIS_GOOGLE_CLIENT_ID")
+    google_client_secret: SecretStr = Field(default=SecretStr(""), alias="JARVIS_GOOGLE_CLIENT_SECRET")
+    # Must match the OAuth client's redirect (a "Desktop app" client accepts this loopback address).
+    google_redirect_uri: str = Field(
+        default="http://127.0.0.1:3040/api/v1/mail/oauth/callback", alias="JARVIS_GOOGLE_REDIRECT_URI"
+    )
+    # Where the browser returns after connecting (the web app).
+    web_url: str = Field(default="http://127.0.0.1:3040", alias="JARVIS_WEB_URL")
+    mail_sync_days: int = Field(default=14, ge=1, le=90, alias="JARVIS_MAIL_SYNC_DAYS")
+    mail_sync_max: int = Field(default=300, ge=10, le=1000, alias="JARVIS_MAIL_SYNC_MAX")
+    # Google's endpoints. TEST ONLY to change (tests point them at a local server); refused otherwise.
+    google_auth_url: str = Field(
+        default="https://accounts.google.com/o/oauth2/v2/auth", alias="JARVIS_GOOGLE_AUTH_URL"
+    )
+    google_token_url: str = Field(
+        default="https://oauth2.googleapis.com/token", alias="JARVIS_GOOGLE_TOKEN_URL"
+    )
+    google_revoke_url: str = Field(
+        default="https://oauth2.googleapis.com/revoke", alias="JARVIS_GOOGLE_REVOKE_URL"
+    )
+    gmail_api_url: str = Field(default="https://gmail.googleapis.com/gmail/v1", alias="JARVIS_GMAIL_API_URL")
+
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
     # crashed or was killed) is picked up again by the sweeper.
@@ -178,6 +201,16 @@ class Settings(BaseSettings):
             raise ValueError("JARVIS_VOICE_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.computer_test_app and self.env is not Environment.TEST:
             raise ValueError("JARVIS_COMPUTER_TEST_APP is for automated tests only (needs JARVIS_ENV=test)")
+        google_defaults = {
+            "google_auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
+            "google_token_url": "https://oauth2.googleapis.com/token",
+            "google_revoke_url": "https://oauth2.googleapis.com/revoke",
+            "gmail_api_url": "https://gmail.googleapis.com/gmail/v1",
+        }
+        if self.env is not Environment.TEST and any(
+            getattr(self, k) != v for k, v in google_defaults.items()
+        ):
+            raise ValueError("Google endpoint URLs can only be changed in automated tests (JARVIS_ENV=test)")
         if self.embed_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_EMBED_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.env is Environment.PRODUCTION:
@@ -193,6 +226,10 @@ class Settings(BaseSettings):
             return self.workspace_root
         base = ENV_FILE.parent if ENV_FILE is not None else Path.cwd()
         return base / "data" / "workspaces"
+
+    @property
+    def gmail_configured(self) -> bool:
+        return bool(self.google_client_id.strip() and self.google_client_secret.get_secret_value().strip())
 
     @property
     def effective_computer_dir(self) -> Path:

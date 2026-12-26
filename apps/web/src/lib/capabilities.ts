@@ -3,7 +3,8 @@
  * "live" only once the phase checkpoint has passed its tests. Update this file in the same
  * commit that completes a phase — never ahead of it.
  */
-export type CapabilityStatus = "live" | "planned" | "blocked";
+/** "ready" = built and tested, but switched on only once you give it your own credentials. */
+export type CapabilityStatus = "live" | "ready" | "planned" | "blocked";
 export type Capability = { name: string; phase: number; status: CapabilityStatus; note?: string };
 
 export const CAPABILITIES: Capability[] = [
@@ -17,7 +18,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "Collaborative workspace", phase: 8, status: "live", note: "documents, code, commands, preview and agents in one project" },
   { name: "JARVIS Forge", phase: 9, status: "live", note: "plans, builds and tests software milestone by milestone; you approve the plan" },
   { name: "Computer use", phase: 10, status: "live", note: "browser, apps, files and commands; off until you turn it on" },
-  { name: "Gmail", phase: 11, status: "planned" },
+  { name: "Gmail", phase: 11, status: "ready", note: "tested against a simulated Gmail; needs your own Google OAuth client" },
   { name: "GitHub", phase: 12, status: "planned" },
   { name: "Finance (statement import)", phase: 13, status: "planned" },
   { name: "Calendar & documents", phase: 16, status: "planned" },
@@ -28,8 +29,9 @@ export type Integration = {
   name: string;
   description: string;
   phase: number;
-  /** "provider" = built; live status comes from the API. */
-  status: "provider" | "planned" | "blocked";
+  /** "provider" = built; live status comes from the API. "built" = has its own page (`href`). */
+  status: "provider" | "built" | "planned" | "blocked";
+  href?: string;
   requires: string;
 };
 
@@ -39,7 +41,7 @@ export const INTEGRATIONS: Integration[] = [
   { id: "gemini", name: "Google Gemini", description: "Cloud language model.", phase: 3, status: "provider", requires: "Your Gemini API key" },
   { id: "openrouter", name: "OpenRouter", description: "Access to many hosted models.", phase: 3, status: "provider", requires: "Your OpenRouter API key" },
   { id: "xai", name: "xAI Grok", description: "Cloud language model.", phase: 3, status: "provider", requires: "Your xAI API key" },
-  { id: "gmail", name: "Gmail", description: "Read, triage and draft email. Sending always needs your approval.", phase: 11, status: "planned", requires: "Google OAuth consent" },
+  { id: "gmail", name: "Gmail", description: "Read, triage and draft email. Sending always needs your approval.", phase: 11, status: "built", href: "/mail", requires: "Your own Google OAuth client and consent" },
   { id: "calendar", name: "Google Calendar", description: "Schedule awareness and event drafts.", phase: 16, status: "planned", requires: "Google OAuth consent" },
   { id: "github", name: "GitHub", description: "Repositories, issues and pull requests.", phase: 12, status: "planned", requires: "A GitHub App or fine-grained token" },
   { id: "statements", name: "Bank statements (CSV/PDF)", description: "Import statements you download. JARVIS never stores banking passwords, PINs or OTPs.", phase: 13, status: "planned", requires: "Files you choose to import" },

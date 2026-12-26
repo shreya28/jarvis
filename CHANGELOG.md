@@ -2,6 +2,24 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.11.0] — 2026-12-26
+
+### Added — Phase 11 (Gmail)
+- Gmail through the official Gmail REST API with **your own Google OAuth client** (authorisation code + PKCE, single-use state, scopes `gmail.readonly` and `gmail.compose` only). Tokens are encrypted at rest; **Disconnect** revokes them at Google and deletes everything JARVIS kept. See ADR 0012.
+- Sync of the last 14 days (`JARVIS_MAIL_SYNC_DAYS`, `JARVIS_MAIL_SYNC_MAX`): sender, subject, snippet and triage are kept; email bodies are read for triage and dropped.
+- Local triage with reasons: categories (careers, academic, finance, events, newsletters, promotions, social, updates, personal), priority (high/normal/low), deadline extraction (Indian day-first dates, month names, weekdays, today/tomorrow, only next to words such as "by", "due", "last date"), needs-reply and waiting-for-reply detection.
+- Summaries (today, yesterday, this week) and thread analyses written by the model from the emails themselves, with [n] citations checked against the sources; a plain count when no model answers.
+- Reply drafts: from your words or written by JARVIS using only facts from the thread and your instructions, with [CONFIRM: …] for anything missing; saved in your Gmail drafts too (threaded with In-Reply-To/References).
+- Sending: your own Send button (after a confirmation naming recipient and subject), or an agent's L4 request approved with a typed code. Drafts with placeholders, without a recipient, or changed after the approval are refused.
+- Follow-up reminders become notifications when due, and close by themselves when the other person replies.
+- Email Agent (now "limited": works once Gmail is connected) with tools `mail_attention`, `mail_digest`, `mail_search`, `mail_read_thread` (L1, also in chat), `mail_draft_reply`, `mail_set_follow_up` (L2) and `mail_send_draft` (L4). Email text is marked as untrusted input.
+- Web: **Mail** page (setup steps, connect/reconnect, summary with linked sources, needs attention, inbox by category, live Gmail search, thread view, analysis, reply drafting, drafts with edit/save/send/discard, follow-ups, disconnect).
+- Tests run against `tests/fake_gmail.py`, a local stand-in for Google's documented endpoints with an invented inbox; Google endpoint URLs can be changed only when `JARVIS_ENV=test`.
+
+### Changed
+- The blocked `send_email` placeholder tool is replaced by the mail tools.
+- Capability status "ready": built and tested, waiting for the owner's own credentials (Gmail).
+
 ## [0.10.0] — 2026-12-26
 
 ### Added — Phase 10 (computer use)

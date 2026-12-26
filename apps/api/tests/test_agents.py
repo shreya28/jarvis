@@ -179,8 +179,11 @@ def test_gateway_decisions() -> None:
     assert (d.outcome, d.reason) == ("deny", "The Core Agent is not allowed to use 'forget_memory'.")
     assert auth(core, "rm_rf", {}, auto_reversible=True).outcome == "deny"
     # Integration not built: refused even for the agent that owns it.
-    d = auth(email, "send_email", {"to": "a@example.com"}, auto_reversible=True)
-    assert d.outcome == "deny" and "Gmail is not connected" in d.reason
+    d = auth(REGISTRY["github"], "github_create_issue", {"title": "x"}, auto_reversible=True)
+    assert d.outcome == "deny" and "GitHub" in d.reason
+    # A built integration (Phase 11): sending email always waits for the owner, with a typed code.
+    d = auth(email, "mail_send_draft", {"draft_id": "x"}, auto_reversible=True)
+    assert (d.outcome, d.level) == ("approval", 4)
     # Sensitive data never passes, whatever the level.
     d = auth(mem, "remember", {"subject": "upi", "content": "my UPI PIN is 4321"}, auto_reversible=True)
     assert d.outcome == "deny" and d.reason.startswith("Refused by security policy")
@@ -211,6 +214,11 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         "search_memory",
         "find_procedure",
         "get_unread_notifications",
+        # Phase 11: Gmail reading (L1). Drafting (L2) and sending (L4) stay with the Email Agent.
+        "mail_attention",
+        "mail_digest",
+        "mail_search",
+        "mail_read_thread",
     }
 
 

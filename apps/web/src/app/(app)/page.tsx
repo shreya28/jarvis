@@ -104,6 +104,8 @@ function Capabilities() {
             </span>
             {c.status === "live" ? (
               <Badge tone="success">Live</Badge>
+            ) : c.status === "ready" ? (
+              <Badge tone="accent">Needs your setup</Badge>
             ) : c.status === "blocked" ? (
               <Badge tone="warning">Blocked</Badge>
             ) : (

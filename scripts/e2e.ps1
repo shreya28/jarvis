@@ -7,7 +7,8 @@
 #   1. Refuses to run if something is already listening on port 8040 (stop your dev API first).
 #   2. Resets the jarvis_test database (never your real one).
 #   3. Builds the web app if needed and starts it on 3040 (unless already running).
-#   4. Starts a scripted stand-in model server on 11500 (tests never use your real models or keys).
+#   4. Starts a scripted stand-in model server on 11500 and a stand-in for Google/Gmail on 11510
+#      (tests never use your real models, keys or Google account).
 #   5. Starts the API with JARVIS_ENV=test on 8040, runs Playwright, then stops what it started.
 # The owner password used by the tests is random per run and never written to disk.
 
@@ -39,6 +40,14 @@ $env:JARVIS_DEFAULT_MODEL = ""
 $env:JARVIS_VOICE_FAKE = "true"
 # Offline hash embeddings for memory search (test-only, refused outside JARVIS_ENV=test).
 $env:JARVIS_EMBED_FAKE = "true"
+# Gmail (Phase 11): a local stand-in for Google on 11510 with an invented inbox (test-only: the API refuses
+# changed Google URLs outside JARVIS_ENV=test). Your real Google client is never used by the tests.
+$env:JARVIS_GOOGLE_CLIENT_ID = "test-client.apps.example"
+$env:JARVIS_GOOGLE_CLIENT_SECRET = "test-client-secret"
+$env:JARVIS_GOOGLE_AUTH_URL = "http://127.0.0.1:11510/o/oauth2/v2/auth"
+$env:JARVIS_GOOGLE_TOKEN_URL = "http://127.0.0.1:11510/token"
+$env:JARVIS_GOOGLE_REVOKE_URL = "http://127.0.0.1:11510/revoke"
+$env:JARVIS_GMAIL_API_URL = "http://127.0.0.1:11510/gmail/v1"
 # Workspace projects created by the tests go to a throwaway folder, never your data\workspaces.
 $env:JARVIS_WORKSPACE_ROOT = Join-Path $env:TEMP "jarvis-e2e-workspaces"
 if (Test-Path $env:JARVIS_WORKSPACE_ROOT) { Remove-Item -Recurse -Force $env:JARVIS_WORKSPACE_ROOT }
@@ -52,6 +61,8 @@ $started = @()
 try {
     $fakeProc = Start-Process -FilePath $py -ArgumentList "tests\e2e_fake_model_server.py", "11500" -WorkingDirectory $api -PassThru -WindowStyle Hidden
     $started += $fakeProc
+    $googleProc = Start-Process -FilePath $py -ArgumentList "tests\fake_gmail.py", "11510" -WorkingDirectory $api -PassThru -WindowStyle Hidden
+    $started += $googleProc
     # API logs go to the temp folder (not the repo) so failures can be diagnosed after the run.
     $apiLog = Join-Path $env:TEMP "jarvis-e2e-api.log"
     $apiProc = Start-Process -FilePath $py -ArgumentList "-m", "jarvis" -WorkingDirectory $api -PassThru -WindowStyle Hidden `
@@ -68,7 +79,7 @@ try {
     }
 
     $deadline = (Get-Date).AddSeconds(60)
-    while (-not ((Test-Port 8040) -and (Test-Port 3040) -and (Test-Port 11500))) {
+    while (-not ((Test-Port 8040) -and (Test-Port 3040) -and (Test-Port 11500) -and (Test-Port 11510))) {
         if ((Get-Date) -gt $deadline) { throw "API or web app did not start within 60 seconds." }
         Start-Sleep -Milliseconds 500
     }
@@ -87,7 +98,9 @@ finally {
     # stopping only the launcher would leave the web server running on 3040 with a stale build).
     foreach ($p in $started) { if ($p -and -not $p.HasExited) { taskkill /PID $p.Id /T /F 2>$null | Out-Null } }
     Remove-Item Env:E2E_PASSWORD -ErrorAction SilentlyContinue
-    foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL", "JARVIS_VOICE_FAKE", "JARVIS_EMBED_FAKE") {
+    foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL", "JARVIS_VOICE_FAKE", "JARVIS_EMBED_FAKE",
+        "JARVIS_GOOGLE_CLIENT_ID", "JARVIS_GOOGLE_CLIENT_SECRET", "JARVIS_GOOGLE_AUTH_URL", "JARVIS_GOOGLE_TOKEN_URL",
+        "JARVIS_GOOGLE_REVOKE_URL", "JARVIS_GMAIL_API_URL") {
         Remove-Item "Env:$v" -ErrorAction SilentlyContinue
     }
 }

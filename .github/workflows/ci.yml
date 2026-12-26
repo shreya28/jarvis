@@ -127,6 +127,13 @@ jobs:
       JARVIS_VOICE_FAKE: "true"  # scripted test-only voice engines (refused outside JARVIS_ENV=test)
       JARVIS_EMBED_FAKE: "true"  # offline hash embeddings for memory search (test-only)
       JARVIS_WORKSPACE_ROOT: /tmp/jarvis-e2e-workspaces  # throwaway folder for workspace projects
+      # Gmail (Phase 11): test-only stand-in for Google, see apps/api/tests/fake_gmail.py (invented inbox)
+      JARVIS_GOOGLE_CLIENT_ID: test-client.apps.example
+      JARVIS_GOOGLE_CLIENT_SECRET: test-client-secret
+      JARVIS_GOOGLE_AUTH_URL: http://127.0.0.1:11510/o/oauth2/v2/auth
+      JARVIS_GOOGLE_TOKEN_URL: http://127.0.0.1:11510/token
+      JARVIS_GOOGLE_REVOKE_URL: http://127.0.0.1:11510/revoke
+      JARVIS_GMAIL_API_URL: http://127.0.0.1:11510/gmail/v1
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -148,6 +155,7 @@ jobs:
         run: |
           python -m jarvis.devtools reset-test-db
           nohup python tests/e2e_fake_model_server.py 11500 > fake-model.log 2>&1 &
+          nohup python tests/fake_gmail.py 11510 > fake-google.log 2>&1 &
           nohup python -m jarvis > api.log 2>&1 &
       - name: Build and start web
         working-directory: apps/web

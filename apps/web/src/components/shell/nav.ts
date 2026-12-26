@@ -6,6 +6,7 @@ import {
   FolderGit2,
   Hammer,
   LayoutDashboard,
+  Mail,
   MousePointerClick,
   MessagesSquare,
   PlugZap,
@@ -22,6 +23,7 @@ export const NAV_PRIMARY: NavItem[] = [
   { href: "/workspace", label: "Workspace", icon: FolderGit2, description: "Documents and code with the agents", keywords: "editor code files terminal preview project" },
   { href: "/forge", label: "Forge", icon: Hammer, description: "Plan, build and test software with role agents", keywords: "build software engineer milestones" },
   { href: "/computer", label: "Computer", icon: MousePointerClick, description: "Computer use: browser, apps, files and commands", keywords: "browser desktop automation apps screen stop" },
+  { href: "/mail", label: "Mail", icon: Mail, description: "Gmail: triage, summaries, drafts and follow-ups", keywords: "email gmail inbox reply draft" },
   { href: "/memory", label: "Memory", icon: Brain, description: "What JARVIS remembers", keywords: "facts knowledge" },
   { href: "/integrations", label: "Integrations", icon: PlugZap, description: "Connected services", keywords: "gmail github calendar" },
 ];

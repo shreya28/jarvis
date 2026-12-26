@@ -671,13 +671,6 @@ TOOLS: dict[str, Tool] = {
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
         _blocked("web_search", "Search the web.", 1, "Web research arrives in Phase 16.", {"query": _TEXT}),
         _blocked(
-            "send_email",
-            "Send an email.",
-            4,
-            "Gmail is not connected (Phase 11, needs your Google consent).",
-            {"to": _TEXT, "subject": _TEXT, "body": _TEXT},
-        ),
-        _blocked(
             "github_create_issue",
             "Open a GitHub issue.",
             3,
@@ -766,3 +759,10 @@ from jarvis.modules.computer.tools import computer_tools  # noqa: E402
 for _tool in computer_tools():
     TOOLS[_tool.name] = _tool
 COMPUTER_TOOLS = frozenset(t for t in TOOLS if t.startswith(("browser_", "desktop_", "computer_")))
+
+# ---- Gmail (Phase 11, ADR 0012). Read-only mail tools are also offered in chat.
+from jarvis.modules.mail.tools import mail_tools  # noqa: E402
+
+for _tool in mail_tools():
+    TOOLS[_tool.name] = _tool
+MAIL_TOOLS = frozenset(t for t in TOOLS if t.startswith("mail_"))

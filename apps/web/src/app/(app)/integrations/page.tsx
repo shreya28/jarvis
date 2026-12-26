@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CircleDashed, Lock, PlugZap } from "lucide-react";
 import { providerState } from "@/components/settings/models-section";
@@ -39,6 +40,10 @@ export default function IntegrationsPage() {
                   const s = providerState(p);
                   return <Badge tone={s.tone === "ok" ? "success" : s.tone === "bad" ? "danger" : "neutral"}>{s.label}</Badge>;
                 })()
+              ) : i.status === "built" && i.href ? (
+                <Link href={i.href} className="text-xs font-medium text-accent hover:underline">
+                  Set up →
+                </Link>
               ) : i.status === "blocked" ? (
                 <Badge tone="warning">
                   <CircleDashed className="size-3" aria-hidden /> Blocked

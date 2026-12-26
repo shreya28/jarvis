@@ -4,9 +4,9 @@ _Last updated: 2026-12-26_
 
 | Field | Value |
 |---|---|
-| Current phase | **Phase 11 — Gmail** (next) |
+| Current phase | **Phase 12 — GitHub** (next) |
 | Current milestone | — |
-| Completed phases | Phase 0 – Phase 10 |
+| Completed phases | Phase 0 – Phase 11 (Gmail activation waits for your Google OAuth client) |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -24,8 +24,8 @@ _Last updated: 2026-12-26_
 | 8 | Collaborative workspace | ✅ Complete | [PHASE_08](PHASE_08.md) · projects as folders with versions, merge-on-save collaboration, code and document editors, allow-listed command runner (not a sandbox), sandboxed preview, agents writing and testing code with approval, timeline |
 | 9 | JARVIS Forge | ✅ Complete | [PHASE_09](PHASE_09.md) · nine role agents, owner-approved plan (hash-bound), real test gate + reviewer per milestone, fix rounds, checkpoint reports and git commits, HANDOFF.md; Python verified end to end, real local-model build not yet tried |
 | 10 | Computer use & desktop app | ✅ Complete | [PHASE_10](PHASE_10.md) · off until the owner turns it on; Browser Agent (own headless Chromium) and Desktop Agent (allow-listed apps, own windows only, UI Automation); observe → act → verify with screenshots; L2–L4 judged on the real element; emergency stop; Electron shell (isolated, sandboxed); no vision model, no VM isolation |
-| 11 | Gmail | ⏳ Next | needs Google OAuth client |
-| 12 | GitHub | Pending | needs GitHub App |
+| 11 | Gmail | ✅ Complete · activation blocked | [PHASE_11](PHASE_11.md) · official Gmail API with your own OAuth client (PKCE, encrypted tokens, read + compose scopes); local triage with reasons, deadlines, summaries and analyses with checked citations, drafts with [CONFIRM] placeholders, send only by your confirmation or L4 code, follow-ups; tested against a local stand-in for Google; **live demo on your inbox not done yet** |
+| 12 | GitHub | ⏳ Next | needs GitHub App or fine-grained token |
 | 13 | Finance | Pending | |
 | 14 | Commerce | Pending | likely **blocked**: no authorised Swiggy/Blinkit consumer API |
 | 15 | Career | Pending | LinkedIn automation restricted; public sources only |
@@ -34,31 +34,37 @@ _Last updated: 2026-12-26_
 | 18 | Proactive intelligence | Pending | |
 | 19 | Final audit & release | Pending | |
 
-## Test totals (latest full run, 2026-12-26)
+## Test totals (latest full run, 2026-12-26, Phase 11)
 
 | Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| API (pytest, not live, incl. 4 fault-injection tests and 23 computer-use tests) | 289 | 288 | 0 | 1 (symlink test needs Windows Developer Mode; runs on CI) |
-| API live: Checkpoint 6 three-agent run on the local model, re-run Phase 9 | 1 | 1 | 0 | 0 |
-| API live (local model, voice, backup), re-run Phase 9 | 3 | 3 | 0 | 0 |
-| Web (vitest) | 82 | 82 | 0 | 0 |
-| Desktop shell (node --test; Electron smoke run locally) | 6 | 6 | 0 | 0 |
-| E2E (Playwright + axe), full suite | 83 | 80 | 1 | 2 (by design); the 1 failure was a proxy 500 under low RAM (no 5xx in the API log) and passed on re-run, see PHASE_10 |
+| API (pytest, full run incl. 4 live tests, 26 new Gmail tests) | 319 | 316 | 2 | 1 (symlink test needs Windows Developer Mode; runs on CI) |
+| ↳ the 2 failures | | | | `test_chat_tools_cannot_skip_the_gateway` expected the old chat tool list (fixed: chat now also gets the 4 read-only mail tools; `test_agents.py` 20/20); live Checkpoint 6 run: the 3B model sent the reminder step to the Email Agent and the run was still going at the deadline; re-run alone passed 1/1 (Research, Document, Productivity) |
+| Web (vitest) | 88 | 88 | 0 | 0 |
+| Desktop shell (node --test) | 6 | 6 | 0 | 0 (not re-run in Phase 11; no desktop changes) |
+| E2E (Playwright + axe), full suite | 85 | 80 | 3 | 2 (by design) |
+| ↳ the 3 failures | | | | mobile `mail.spec` matched the top bar's "Search" button (fixed: submit with Enter); desktop `app.spec` settings and light-theme contrast hit the 60 s timeout under load. Re-run of `app.spec` + `mail.spec` on both projects: 40 passed, 1 skipped |
 | Web build | 1 | 1 | 0 | 0 |
+| ruff · ruff format · mypy strict (Windows and `--platform linux`) | 103 files | clean | 0 | 0 |
 
 ## Known defects
 
+- Gmail has only been tested against a local stand-in for Google; a live run on the owner's inbox is pending their OAuth client. See [PHASE_11](PHASE_11.md).
+- The 3B local model sometimes assigns a step to the wrong agent (Phase 11 live run: a reminder given to the Email Agent); the re-run chose correctly.
 - Agents on the 3B local model can overstate tool results and cite unverified sources (Phase 6 run 2); prompt rules added, not yet re-verified. See [PHASE_06](PHASE_06.md).
 
 ## Architecture decisions
 
-[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway · [ADR 0008](../adr/0008-reliability.md) reliability · [ADR 0009](../adr/0009-collaborative-workspace.md) collaborative workspace · [ADR 0010](../adr/0010-forge.md) JARVIS Forge · [ADR 0011](../adr/0011-computer-use.md) computer use
+[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway · [ADR 0008](../adr/0008-reliability.md) reliability · [ADR 0009](../adr/0009-collaborative-workspace.md) collaborative workspace · [ADR 0010](../adr/0010-forge.md) JARVIS Forge · [ADR 0011](../adr/0011-computer-use.md) computer use · [ADR 0012](../adr/0012-gmail.md) Gmail
 
 ## Next implementation steps
 
-1. Phase 11: Gmail. The integration, mocks and tests can be built now; going live needs your Google OAuth client and consent.
+1. Phase 12: GitHub. The integration, mocks and tests can be built now; going live needs a GitHub App or fine-grained token from you.
+2. Phase 11 live check: once you add your Google OAuth client, connect Gmail and run the four requests on your real inbox (read-only first).
 
 ## Waiting on you (optional, not blocking)
+
+- **Gmail:** create your Google OAuth client (README → Using Gmail, about 10 minutes), put the ID and secret in `.env`, restart the API, open **Mail** and press **Connect Gmail**. Until then Gmail shows "Needs your setup".
 
 - Create the owner account at http://127.0.0.1:3040/setup, then try memory (tell JARVIS something about yourself, open Memory) and agents (Agents page: give a goal, watch the stages, approve or decline a change).
 - Backups: schedule `scripts\backup.ps1` nightly in Task Scheduler (README → Backups) and choose an off-site location for copies. Optionally set `JARVIS_BACKUP_PASSPHRASE`.

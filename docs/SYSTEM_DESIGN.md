@@ -215,6 +215,34 @@ See [ADR 0006](adr/0006-long-term-memory.md).
   frozen `jarvisDesktop` with `isDesktop`, `platform` and `onEmergencyStop`; navigation limited to `JARVIS_URL`;
   permission requests limited to audio for that origin.
 
-## 11. Integrations **(planned, Phases 11–16)**
+## 10d. Gmail **(built, Phase 11 — see ADR 0012)** {#gmail}
+
+- **Model:** `mail_accounts` (one per owner: Gmail address, granted scopes, refresh and access tokens sealed with
+  AES-GCM under an HKDF key from `JARVIS_SECRET_KEY`, status connected/reconnect, last sync), `mail_oauth_states`
+  (SHA-256 of the state, sealed PKCE verifier, 10-minute life), `mail_messages` (headers, snippet, labels and the
+  triage: category, priority, score, reasons, deadlines, needs-reply; no bodies), `mail_drafts` (also in Gmail;
+  draft/sent/discarded) and `mail_follow_ups` (open/done/replied).
+- **OAuth:** `POST /mail/oauth/start` returns Google's consent URL (offline access, consent prompt, S256 challenge);
+  `GET /mail/oauth/callback` checks the state (owner, single use, age), exchanges the code with the verifier, checks
+  that both scopes were granted and a refresh token was given, then redirects to `/mail?gmail=<outcome>`. Expired
+  access tokens are refreshed (rotated refresh tokens stored); a 401 forces one refresh and retry; `invalid_grant`
+  marks the account *reconnect*.
+- **Sync:** `messages.list` with `newer_than:Nd -in:chats -in:spam -in:trash`, then `format=full` only for new ids;
+  the body is read for triage (`classify.triage`) and dropped. Known contacts come from the owner's sent mail. Rows
+  older than the window are deleted. Replied threads lose needs-reply and close open follow-ups. Reads re-sync when
+  the last sync is older than 5 minutes.
+- **Reading:** search and threads go live to Gmail; quoted history is cut from thread messages; snippets have HTML
+  entities decoded. Everything handed to a model is wrapped with an UNTRUSTED notice.
+- **Model use:** only for summaries, thread analyses and reply drafts, with the emails given; summary citations
+  outside the sources are removed; without a model the summary is a count from the triage, and drafting fails
+  rather than inventing.
+- **Sending:** `drafts.send` only. The owner's endpoint requires `{"confirm": true}`; the agent tool is L4 and its
+  `assess` hook binds recipient and subject (and any refusal reason) into the approval; at execution they must still
+  match. `send_refusal` blocks placeholders (`[CONFIRM:`), missing recipients and empty bodies everywhere.
+- **Follow-ups:** a sweeper notifies due follow-ups once (link `/mail`) and purges stale OAuth states.
+- **Testability:** the four Google URLs are settings that `_guard` refuses to change outside `JARVIS_ENV=test`;
+  tests and E2E use `tests/fake_gmail.py`.
+
+## 11. Integrations **(planned, Phases 12–16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Google Pay transaction history, Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

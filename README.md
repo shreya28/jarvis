@@ -2,7 +2,7 @@
 
 JARVIS is a personal AI operating system: a local-first core that will understand, remember, research, build and act on the owner's behalf — with every consequential action gated by explicit approval.
 
-> **Status (2026-12-26): Phase 10 — computer use complete.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. In the Workspace you and the agents write documents and code together in project folders, run tests, preview web pages and see every change. In Forge, role agents plan software, wait for your approval, then build it milestone by milestone, running the real tests, reviewing and fixing until they pass. With computer use switched on, the Browser and Desktop agents open web pages and apps, type, press, create files and run commands, checking each step and keeping a screenshot, inside strict permission tiers. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. The service integrations (Gmail, GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
+> **Status (2026-12-26): Phase 11 — Gmail built; it switches on with your own Google OAuth client.** Chat with JARVIS using a local Ollama model (offline, free), by typing or by voice. It now remembers what you tell it about yourself, shows which memories each reply used, and lets you see, edit, export or erase everything on the Memory page. Fifteen specialised agents can plan and carry out multi-step goals; anything destructive waits for your approval. In the Workspace you and the agents write documents and code together in project folders, run tests, preview web pages and see every change. In Forge, role agents plan software, wait for your approval, then build it milestone by milestone, running the real tests, reviewing and fixing until they pass. With computer use switched on, the Browser and Desktop agents open web pages and apps, type, press, create files and run commands, checking each step and keeping a screenshot, inside strict permission tiers. Gemini, OpenRouter and xAI Grok switch on when you add your own API key to `.env`. Gmail is built and tested against a simulated Gmail: connect your own Google account on the Mail page (it needs a Google OAuth client you create, see below) and JARVIS triages, summarises and drafts replies; nothing is sent without your approval. The other service integrations (GitHub, Calendar and others) are **planned, not built yet**, so the agents that need them say so. See the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [live progress](docs/progress/MASTER_PROGRESS.md).
 
 ## What works today
 
@@ -15,10 +15,11 @@ JARVIS is a personal AI operating system: a local-first core that will understan
 - **Workspace**: projects as folders on this PC with a file explorer, code editor and Markdown document editor, versioned files (who changed what, compare, restore), safe merging when two people or agents edit the same file, an allow-listed command runner (not a sandbox, and labelled so), a sandboxed web preview, live updates between windows, and agents that read, write and test code in the project, asking before running commands or deleting files.
 - **Forge**: describe software; nine role agents (Architect, Frontend, Backend, Database, AI, DevOps, QA, Security, Code Reviewer) write a specification, architecture and milestones, wait for your approval, then build each milestone, run its real tests, review and fix until it passes, with a checkpoint report and a git commit per milestone. Only Python projects are verified end to end here.
 - **Computer use** (off until you turn it on): the Browser Agent works in its own headless Chromium with none of your sign-ins; the Desktop Agent opens allowed apps (Notepad, Calculator, Paint) and controls only the windows it opened, through Windows UI Automation; files and commands go to a Computer project. Every action is observed again, checked and recorded with a screenshot. Submitting, deleting or running a command needs your approval, and paying or ordering also needs a typed code. JARVIS never signs in, solves CAPTCHAs or types passwords, PINs, OTPs or card numbers. **Stop now**, the desktop app's tray or Ctrl+Shift+F12 stops everything at once.
+- **Gmail** (needs your own Google OAuth client): connect with Google's consent screen (read and draft permissions only); JARVIS keeps sender, subject, snippet and its own triage for the last 14 days, never email bodies. Local rules sort mail into categories and priorities, explain why, find deadlines and spot emails that need a reply or are waiting for one; summaries and thread analyses cite the emails they use; reply drafts use only facts from the thread and your words, with [CONFIRM: …] where something is missing, and are saved in your Gmail drafts. Sending needs you to press Send (or approve an agent's request with a typed code), and drafts with placeholders are refused. Follow-up reminders become notifications. Disconnect revokes access and deletes everything kept.
 - **Desktop app** (`apps/desktop`, Electron): a secure window around JARVIS (isolated, sandboxed, locked to JARVIS), with a tray and the emergency stop. No installer yet.
 - **Voice**: push-to-talk (hold or click the mic), local speech-to-text (faster-whisper), spoken replies (Piper) you can interrupt, optional wake word (openWakeWord), microphone choice, and a red “Mic on” indicator with one-click mute whenever the microphone is open.
 - **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
-- **Tests**: 289 backend tests (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), the workspace (merges, command runner isolation, sandboxed preview, agents writing and testing code), computer use against real Chromium and Windows UI Automation, and live checks of the local model, voice engines and backup restore), 82 frontend unit tests, desktop-shell security tests, 83 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
+- **Tests**: 315 backend tests (+4 live) (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), the workspace (merges, command runner isolation, sandboxed preview, agents writing and testing code), computer use against real Chromium and Windows UI Automation, Gmail against a local stand-in for Google, and live checks of the local model, voice engines and backup restore), 88 frontend unit tests, desktop-shell security tests, 85 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
 
 Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 
@@ -114,6 +115,39 @@ cd apps\desktop; npm install; npm start
 ```
 
 Ctrl+Shift+Space shows JARVIS; Ctrl+Shift+F12 or the tray's **Stop computer use now** is the emergency stop. Closing the window keeps JARVIS in the tray; **Quit** is in the tray menu. `JARVIS_URL` points it at another address (https, or http on this machine).
+
+## Using Gmail
+
+Gmail uses **your own** Google OAuth client, so your mail goes only between Google and this PC. One-time setup:
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/), create a project, and enable the **Gmail API**
+   (APIs & Services → Library).
+2. **OAuth consent screen**: choose *External*, fill in the app name and your email, keep the publishing status in
+   **Testing**, and add your own Gmail address under *Test users*.
+3. **Credentials → Create credentials → OAuth client ID**, type **Web application**, with the authorised redirect URI
+   `http://127.0.0.1:3040/api/v1/mail/oauth/callback`.
+4. Put the client ID and secret in `.env` (never commit it):
+
+   ```
+   JARVIS_GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+   JARVIS_GOOGLE_CLIENT_SECRET=...
+   ```
+
+5. Restart the API, open **Mail** and press **Connect Gmail**. Google warns that the app is unverified (it is your
+   own app in Testing): continue, and leave both permissions ticked (read, and compose drafts).
+
+Then ask in **Agents**: "Summarise my emails from today", "Find internship-related emails", "Draft a reply to the
+coordinator", "Which emails require my attention?". Replies are saved as drafts; you send from the Mail page, or
+approve an agent's send request with the code it shows.
+
+Things to know:
+
+- While the Google app is in Testing, Google expires the connection after **7 days**; Mail then shows
+  **Reconnect Gmail**. Publishing the app removes that limit but Google requires verification for Gmail scopes.
+- JARVIS asks only for `gmail.readonly` and `gmail.compose`: it cannot delete mail, change labels or settings.
+- Tokens are encrypted at rest with a key derived from `JARVIS_SECRET_KEY`. **Disconnect** revokes them at Google and
+  deletes all cached mail data, drafts saved in JARVIS and reminders.
+- `JARVIS_MAIL_SYNC_DAYS` (default 14) and `JARVIS_MAIL_SYNC_MAX` (default 300) limit what is read.
 
 ## Reliability and tracing
 
