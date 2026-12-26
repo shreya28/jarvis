@@ -226,7 +226,7 @@ def _run_blocking(
 ) -> tuple[int | None, bool, str, bool]:
     """(exit code, timed out, output, truncated). Runs in a worker thread."""
     kwargs: dict[str, object] = {}
-    if os.name == "nt":
+    if sys.platform == "win32":  # sys.platform (not os.name) so type checkers on Linux skip this branch
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     else:
         kwargs["start_new_session"] = True
