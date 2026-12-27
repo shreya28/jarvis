@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-api"
-version = "0.12.0"
+version = "0.13.0"
 description = "JARVIS core API: modular monolith for the personal AI operating system."
 requires-python = ">=3.11"
 dependencies = [
@@ -26,6 +26,8 @@ dependencies = [
   # Computer use (Phase 10). Playwright is pinned so it uses the Chromium build the web E2E tests install.
   "playwright==1.66.1",
   "mss>=10",
+  # Finance statement import (Phase 13): text extraction from PDF statements. Pure Python.
+  "pypdf>=7.4,<8",
   "uiautomation>=2.0.29; sys_platform == 'win32'",
 ]
 

@@ -263,14 +263,51 @@ for _spec in (
     AgentSpec(
         "finance",
         "Finance Agent",
-        "Summarises spending and budgets from statements the owner imports.",
-        "You analyse money carefully and never give investment advice: you are not a licensed adviser. "
-        "Use ₹ and "
-        "lakh/crore. You never move money.",
-        tools=("finance_summary",),
-        status="planned",
-        note="Statement import (CSV/PDF) arrives in Phase 13.",
-        keywords=("spend", "spending", "budget", "expense", "money", "salary", "₹", "rupee", "finance"),
+        "Analyses spending, budgets, subscriptions and savings goals from statements the owner imports, and "
+        "prepares UPI payments for the owner to make themselves.",
+        "You analyse money carefully from the owner's own imported statements and entries. Amounts from "
+        "tools "
+        "are in paise: divide by 100 and write rupees with ₹ and Indian grouping (₹1,25,000), lakh and "
+        "crore. "
+        "Say which month and data range a figure covers; if there is no data for a period, say so and "
+        "suggest "
+        "importing a statement on the Finance page. Never invent figures. You are not a licensed financial "
+        "adviser: never recommend investments or financial products. You never move money: you can only "
+        "prepare a payment for the owner to approve in their own UPI app. Never ask for or record a UPI PIN, "
+        "OTP, banking password or card details.",
+        tools=(
+            "finance_summary",
+            "finance_transactions",
+            "finance_budgets",
+            "finance_recurring",
+            "finance_goals",
+            "finance_add_transaction",
+            "finance_set_budget",
+            "finance_recategorise",
+            "finance_prepare_payment",
+        ),
+        max_level=3,
+        note="Works on statements you import (CSV or text PDF) and entries you add. No bank or Google Pay "
+        "connection: none is available to individuals. Payments are prepared, never made.",
+        keywords=(
+            "spend",
+            "spending",
+            "spent",
+            "budget",
+            "expense",
+            "expenses",
+            "money",
+            "salary",
+            "₹",
+            "rupee",
+            "finance",
+            "subscription",
+            "subscriptions",
+            "savings",
+            "upi",
+            "transaction",
+            "transactions",
+        ),
     ),
     AgentSpec(
         "commerce",

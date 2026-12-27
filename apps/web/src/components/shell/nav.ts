@@ -6,6 +6,7 @@ import {
   FolderGit2,
   GitPullRequest,
   Hammer,
+  IndianRupee,
   LayoutDashboard,
   Mail,
   MousePointerClick,
@@ -26,6 +27,7 @@ export const NAV_PRIMARY: NavItem[] = [
   { href: "/computer", label: "Computer", icon: MousePointerClick, description: "Computer use: browser, apps, files and commands", keywords: "browser desktop automation apps screen stop" },
   { href: "/mail", label: "Mail", icon: Mail, description: "Gmail: triage, summaries, drafts and follow-ups", keywords: "email gmail inbox reply draft" },
   { href: "/github", label: "GitHub", icon: GitPullRequest, description: "Repositories, pull request reviews, issues and branches", keywords: "github repo pull request review issue branch merge commit" },
+  { href: "/finance", label: "Finance", icon: IndianRupee, description: "Spending, budgets, subscriptions and savings goals from your statements", keywords: "money budget spending expenses statement upi bank subscriptions savings" },
   { href: "/memory", label: "Memory", icon: Brain, description: "What JARVIS remembers", keywords: "facts knowledge" },
   { href: "/integrations", label: "Integrations", icon: PlugZap, description: "Connected services", keywords: "gmail github calendar" },
 ];

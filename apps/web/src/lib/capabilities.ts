@@ -20,7 +20,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "Computer use", phase: 10, status: "live", note: "browser, apps, files and commands; off until you turn it on" },
   { name: "Gmail", phase: 11, status: "ready", note: "tested against a simulated Gmail; needs your own Google OAuth client" },
   { name: "GitHub", phase: 12, status: "ready", note: "tested against a simulated GitHub; needs your own GitHub App" },
-  { name: "Finance (statement import)", phase: 13, status: "planned" },
+  { name: "Finance", phase: 13, status: "live", note: "imports CSV and text-PDF statements you download; no bank connection; payments are prepared, never made" },
   { name: "Calendar & documents", phase: 16, status: "planned" },
 ];
 
@@ -44,7 +44,9 @@ export const INTEGRATIONS: Integration[] = [
   { id: "gmail", name: "Gmail", description: "Read, triage and draft email. Sending always needs your approval.", phase: 11, status: "built", href: "/mail", requires: "Your own Google OAuth client and consent" },
   { id: "calendar", name: "Google Calendar", description: "Schedule awareness and event drafts.", phase: 16, status: "planned", requires: "Google OAuth consent" },
   { id: "github", name: "GitHub", description: "Analyse repositories, review pull requests, manage issues and branches. Merging always needs your approval.", phase: 12, status: "built", href: "/github", requires: "Your own GitHub App, installed on the repositories you choose" },
-  { id: "statements", name: "Bank statements (CSV/PDF)", description: "Import statements you download. JARVIS never stores banking passwords, PINs or OTPs.", phase: 13, status: "planned", requires: "Files you choose to import" },
+  { id: "statements", name: "Bank statements (CSV/PDF)", description: "Import statements you download. JARVIS never stores banking passwords, PINs or OTPs.", phase: 13, status: "built", href: "/finance", requires: "Files you choose to import" },
+  { id: "googlepay", name: "Google Pay", description: "No API for personal transaction history. UPI payments appear in your bank statement; Google Pay's own statement download is not yet verified with JARVIS.", phase: 13, status: "blocked", requires: "None available to individuals" },
+  { id: "account-aggregator", name: "Account Aggregator", description: "RBI's consent-based bank data sharing. Only regulated institutions can receive data, not personal apps.", phase: 13, status: "blocked", requires: "A licence as a regulated financial institution" },
   { id: "linkedin", name: "LinkedIn", description: "Career tools. No public API for personal automation.", phase: 15, status: "blocked", requires: "Official API access (not available to individuals)" },
   { id: "swiggy", name: "Swiggy / Blinkit", description: "Food and grocery ordering. No public ordering API.", phase: 14, status: "blocked", requires: "Official partner API access" },
 ];

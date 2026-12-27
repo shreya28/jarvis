@@ -424,7 +424,7 @@ export const FORGET_ALL_PHRASE = "DELETE ALL MEMORIES";
 
 const M = "/api/v1/memory";
 
-async function bytesToBase64(buf: ArrayBuffer): Promise<string> {
+export async function bytesToBase64(buf: ArrayBuffer): Promise<string> {
   const bytes = new Uint8Array(buf);
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

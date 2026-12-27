@@ -254,6 +254,11 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         "github_checks",
         "github_vulnerabilities",
         "github_project_changes",
+        "finance_summary",
+        "finance_transactions",
+        "finance_budgets",
+        "finance_recurring",
+        "finance_goals",
     }
 
 

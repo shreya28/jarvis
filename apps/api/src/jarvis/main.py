@@ -24,6 +24,7 @@ from jarvis.modules.auth.router import router as auth_router
 from jarvis.modules.computer import service as computer
 from jarvis.modules.computer.router import router as computer_router
 from jarvis.modules.conversations.router import router as conversations_router
+from jarvis.modules.finance.router import router as finance_router
 from jarvis.modules.forge import engine as forge_engine
 from jarvis.modules.forge.router import router as forge_router
 from jarvis.modules.github import service as github
@@ -141,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(computer_router)
     v1.include_router(mail_router)
     v1.include_router(github_router)
+    v1.include_router(finance_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

@@ -273,6 +273,49 @@ See [ADR 0006](adr/0006-long-term-memory.md).
 - **Testability:** `JARVIS_GITHUB_API_URL` can change only when `JARVIS_ENV=test`; tests and E2E use
   `tests/fake_github.py`, which generates a throwaway key pair and verifies the JWT.
 
-## 11. Integrations **(planned, Phases 13–16)**
+## 10f. Finance **(built, Phase 13 — see ADR 0014)** {#finance}
 
-Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Google Pay transaction history, Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.
+- **Sources:** statements the owner downloads and imports (CSV, text PDF) and entries they type. No bank, Google
+  Pay or Account Aggregator connection: none is open to a personal app (ADR 0014 records the investigation).
+- **Model (`fin_*`, all owned by the user, cascade on delete):** accounts (nickname and kind only), imports (file
+  name, recognised format, counts, skipped lines; never the file), transactions (date, amount in **paise**,
+  direction, masked narration, merchant, category with source and reason, note, source, review flag, possible
+  duplicate, fingerprint unique per user), rules (merchant → category), budgets (category, optional month), alerts
+  sent, recurring (manual or dismissed), goals, prepared payments.
+- **Import:** base64 JSON (no multipart dependency), 5 MB and 5,000 rows. CSV: header found in the first 30 rows by
+  Indian column names (Narration, Withdrawal Amt., Deposit Amt., Txn Date, Debit/Credit, Dr/Cr, Amount), day-first
+  dates, `1,23,456.78`, Dr/Cr suffixes and brackets; one signed Amount column makes unsigned rows credits; a row with
+  no way to tell is kept as a debit **marked for review**. PDF (pypdf, text only): lines that start with a date;
+  the last amount is the balance and its change gives the direction (else narration words, flagged); continuation
+  lines join the narration. Encrypted PDFs are refused without asking for the password; no text layer → refused (no
+  OCR). Two steps: `dry_run` returns the preview and rolls back; the commit writes in one transaction.
+- **Privacy:** runs of 6+ digits are masked to `XX` + last four, the local part of UPI IDs and emails is shortened,
+  free text that mentions a PIN, OTP, password, CVV or net-banking login is refused, account nicknames with long
+  numbers are refused. Erase-all deletes every `fin_*` row.
+- **Duplicates:** fingerprint = SHA-256 of account, date, direction, amount, normalised narration and its occurrence
+  number in the file, so overlapping statements skip what is already there while two identical payments on one day
+  stay two. A statement row matching a manual entry (same amount and direction within ±2 days) is imported and
+  flagged as a possible duplicate, never merged silently.
+- **Categories:** the owner's merchant rules, then ordered keyword rules (Indian merchants and narration words),
+  then a default, each with a reason. Changing a category with "similar" creates a rule and recategorises that
+  merchant's non-owner rows. Transfers are neutral (not spending, not income); refunds reduce net spending.
+- **Analytics:** month summary (income, spending, refunds, net, savings rate, categories against last month and
+  budgets, top merchants, daily spend, largest, unusual = above 3× the category's 90-day median and ≥ ₹2,000,
+  insights), six-month trend, CSV export (BOM, formula cells prefixed with `'`).
+- **Budgets and alerts:** default budget per category plus per-month overrides. After every change the current
+  month is checked: one notification per category, threshold (80%, 100%) and month (`fin_alerts` unique), a single
+  100% alert when a budget is passed in one step. No background task.
+- **Recurring:** debits of the last 400 days grouped by merchant; cadence from the median gap (weekly, monthly,
+  quarterly, yearly), every gap within 15% of it, amounts within ±15% of the median, at least 3 payments (2 for
+  yearly). Subscriptions = category Subscriptions. Dismissed and manual entries are stored.
+- **Goals:** target, saved, date; months left and monthly amount needed compared with the average net savings of
+  the last three months that have income.
+- **Payments:** prepared only: payee, optional UPI ID (validated), amount, note → NPCI `upi://pay` link. The owner
+  pays in their UPI app and marks it paid (optionally recorded as spending) or cancels. No code path moves money.
+- **Agent tools:** L1 summary, transactions, budgets, recurring, goals (also in chat); L2 add transaction, set
+  budget, recategorise; L3 prepare payment (approval). No delete, import or transfer tool. Tool outputs give amounts
+  in paise with a note; the Finance Agent's prompt requires ₹ with Indian grouping and forbids investment advice.
+
+## 11. Integrations **(planned, Phases 14–16)**
+
+Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

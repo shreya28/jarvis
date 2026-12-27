@@ -671,13 +671,6 @@ TOOLS: dict[str, Tool] = {
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
         _blocked("web_search", "Search the web.", 1, "Web research arrives in Phase 16.", {"query": _TEXT}),
         _blocked(
-            "finance_summary",
-            "Summarise spending from imported statements.",
-            1,
-            "Statement import arrives in Phase 13.",
-            {"period": _TEXT},
-        ),
-        _blocked(
             "place_order",
             "Place a food or grocery order.",
             4,
@@ -766,3 +759,10 @@ from jarvis.modules.github.tools import github_tools  # noqa: E402
 for _tool in github_tools():
     TOOLS[_tool.name] = _tool
 GITHUB_TOOLS = frozenset(t for t in TOOLS if t.startswith("github_"))
+
+# ---- Finance (Phase 13, ADR 0014). Read-only finance tools are also offered in chat.
+from jarvis.modules.finance.tools import finance_tools  # noqa: E402
+
+for _tool in finance_tools():
+    TOOLS[_tool.name] = _tool
+FINANCE_TOOLS = frozenset(t for t in TOOLS if t.startswith("finance_"))

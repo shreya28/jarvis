@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CAPABILITIES, INTEGRATIONS } from "@/lib/capabilities";
 
 describe("capability registry", () => {
-  it("never marks a phase live before its checkpoint (currently Phase 12)", () => {
+  it("never marks a phase live before its checkpoint (currently Phase 13)", () => {
     const live = CAPABILITIES.filter((c) => c.status === "live").map((c) => c.phase);
-    expect(Math.max(...live)).toBeLessThanOrEqual(12);
+    expect(Math.max(...live)).toBeLessThanOrEqual(13);
   });
   it("keeps integrations that need the owner's credentials out of live (Gmail until connected)", () => {
     expect(CAPABILITIES.find((c) => c.name === "Gmail")?.status).toBe("ready");
@@ -14,6 +14,10 @@ describe("capability registry", () => {
   });
   it("flags integrations without an authorised API as blocked", () => {
     const blocked = INTEGRATIONS.filter((i) => i.status === "blocked").map((i) => i.id);
-    expect(blocked).toEqual(expect.arrayContaining(["linkedin", "swiggy"]));
+    expect(blocked).toEqual(expect.arrayContaining(["linkedin", "swiggy", "googlepay", "account-aggregator"]));
+  });
+  it("lists finance as statement import only, never a bank connection", () => {
+    expect(INTEGRATIONS.find((i) => i.id === "statements")).toMatchObject({ status: "built", href: "/finance" });
+    expect(CAPABILITIES.find((c) => c.name === "Finance")?.status).toBe("live");
   });
 });

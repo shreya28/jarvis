@@ -2,6 +2,26 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.13.0] — 2026-12-27
+
+### Added — Phase 13 (Finance)
+- Personal finance from statements you import. Investigation recorded in ADR 0014: Google Pay offers no API for personal transaction history, and Account Aggregator data goes only to regulated institutions, so JARVIS imports files and never connects to a bank.
+- Statement import with a preview first: CSV with Indian bank column names (HDFC-, ICICI-, SBI-style, signed-amount exports), day-first dates, Indian digit grouping, Dr/Cr; text PDFs with the direction taken from the running balance. Password-protected PDFs are refused without asking for the password; scanned PDFs and spreadsheets are refused with what to do instead. 5 MB and 5,000 rows per file; the file is never kept. Undo per import.
+- Privacy: account, reference and phone numbers masked to their last four digits, UPI IDs shortened, PINs, OTPs, passwords and CVVs refused in any text, account nicknames only. Erase all finance data.
+- Duplicate detection across overlapping statements (fingerprints that keep two identical payments on one day apart) and possible-duplicate flags against manual entries.
+- Explainable categorisation for Indian merchants and narrations (your rules, then keywords, then defaults, each with its reason) that learns a rule when you recategorise a merchant.
+- Monthly summary (money in, spending, refunds, savings and rate, categories against last month and budgets, top merchants, unusual payments, insights), six-month trend, CSV export with formula escaping.
+- Budgets per category (every month or one month) with one notification at 80% and one when exceeded, per month.
+- Recurring payments and subscriptions detected from your history (weekly to yearly, amounts within 15%), dismissable, plus ones you add.
+- Savings goals with the monthly amount needed and a comparison with your recent savings.
+- Prepared payments: a `upi://pay` link for your own UPI app, where you check the payee and approve with your PIN; JARVIS never makes a payment.
+- Finance Agent is live with 9 tools (L1 reads, also in chat; L2 add entry, set budget, recategorise; L3 prepare payment). No tool deletes, imports or moves money.
+- Web: **Finance** page (overview, transactions with editing, import with preview and history, budgets, recurring, goals, payments). Integrations list Google Pay and Account Aggregator as blocked, with the reason.
+- Dependency: `pypdf` (pure Python) for reading PDF statements.
+
+### Changed
+- The blocked `finance_summary` placeholder tool is replaced by the finance tools.
+
 ## [0.12.0] — 2026-12-27
 
 ### Added — Phase 12 (GitHub)

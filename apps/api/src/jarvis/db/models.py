@@ -6,6 +6,7 @@ from jarvis.modules.audit import models as _audit  # noqa: F401
 from jarvis.modules.auth import models as _auth  # noqa: F401
 from jarvis.modules.computer import models as _computer  # noqa: F401
 from jarvis.modules.conversations import models as _conversations  # noqa: F401
+from jarvis.modules.finance import models as _finance  # noqa: F401
 from jarvis.modules.forge import models as _forge  # noqa: F401
 from jarvis.modules.github import models as _github  # noqa: F401
 from jarvis.modules.mail import models as _mail  # noqa: F401
