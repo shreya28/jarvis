@@ -45,6 +45,7 @@ _Last updated: 2026-12-27_
 | E2E (Playwright + axe), full suite | 95 | 86 | 4 | 5 (by design / desktop-only flows) |
 | ↳ the failures | | | | 2 × agents registry (test still expected the old "Not connected" Commerce agent; fixed), 1 × shopping (wrong expected wording; fixed), 1 × mobile workspace (agent run not done within 60 s under load). Rerun of agents, shopping and workspace specs: 12/12 passed, 1 skipped |
 | Web build | 1 | 1 | 0 | 0 |
+| CI (GitHub Actions run 52114976650) | 5 jobs | 5 | 0 | 0 (includes the full API suite and full E2E in one run each) |
 | ruff · ruff format · mypy strict | 125 files | clean | 0 | 0 |
 
 ## Known defects

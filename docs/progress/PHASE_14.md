@@ -64,6 +64,7 @@ placed, orders and Swiggy history, tracking; axe on each view.
 | `next build` | 1 | 1 | 0 | `/shopping` added |
 | ruff · ruff format · mypy strict · tsc · eslint | clean | | | 125 Python source files |
 | Migration up → down → up | 1 | 1 | 0 | dev database |
+| CI run 52114976650 | 5 jobs | 5 | 0 | API (lint, types, full test suite, audit), web, desktop shell, secret scan, E2E |
 
 ## Errors found and fixed
 
