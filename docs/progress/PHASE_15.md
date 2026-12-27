@@ -68,7 +68,7 @@ no unlisted skill, company research, approve then submit then outcome by the own
 | `next build` | 1 | 1 | 0 | `/career` added |
 | ruff · ruff format · mypy strict · tsc · eslint | clean | | | 133 Python source files |
 | Migration up → down → up | 1 | 1 | 0 | dev database |
-| CI | TBD | | | |
+| CI run 52135522480 | 5 jobs | 5 | 0 | API (lint, types, full test suite, audit), web, desktop shell, secret scan, E2E |
 
 ## Errors found and fixed
 

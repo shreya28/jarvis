@@ -45,7 +45,7 @@ _Last updated: 2026-12-27_
 | E2E (Playwright + axe), full suite | 97 | 90 | 1 | 6 (by design / desktop-only flows) |
 | ↳ the failure | | | | the new career test (test counting error); after fixing it and a real bug it found (tracked state missing from the ranked list), career passed 2/2 and agents + career 4/5 then 2/2 |
 | Web build | 1 | 1 | 0 | 0 |
-| CI (GitHub Actions) | pending | | | |
+| CI (GitHub Actions run 52135522480) | 5 jobs | 5 | 0 | 0 (includes the full API suite and full E2E in one run each) |
 | ruff · ruff format · mypy strict | 133 files | clean | 0 | 0 |
 
 ## Known defects
