@@ -52,7 +52,7 @@ into a workspace; axe on the page and the merge dialog.
 | Playwright full suite (desktop + mobile) | 89 | 86 | 0 | 3 skipped: 2 by design, plus the mobile copy of the merge test (the simulated GitHub keeps the merge for the run) |
 | `next build` | 1 | 1 | 0 | `/github` added |
 | ruff · ruff format · mypy strict | clean | | | 111 source files |
-| CI | see MASTER_PROGRESS | | | |
+| CI run 52082236419 | 5 jobs | 5 | 0 | API (lint, types, tests, audit), web, desktop shell, secret scan, E2E (incl. GitHub on desktop and mobile) |
 
 ## Errors found and fixed
 

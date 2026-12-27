@@ -44,7 +44,7 @@ _Last updated: 2026-12-27_
 | Desktop shell (node --test) | 6 | 6 | 0 | 0 (not re-run in Phase 12; no desktop changes) |
 | E2E (Playwright + axe), full suite | 89 | 86 | 0 | 3 (2 by design; mobile copy of the one-time merge test) |
 | Web build | 1 | 1 | 0 | 0 |
-| CI (GitHub Actions) | 5 jobs | CI_RESULT | | |
+| CI (GitHub Actions run 52082236419) | 5 jobs | 5 | 0 | 0 |
 | ruff · ruff format · mypy strict | 111 files | clean | 0 | 0 |
 
 ## Known defects
