@@ -19,7 +19,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "JARVIS Forge", phase: 9, status: "live", note: "plans, builds and tests software milestone by milestone; you approve the plan" },
   { name: "Computer use", phase: 10, status: "live", note: "browser, apps, files and commands; off until you turn it on" },
   { name: "Gmail", phase: 11, status: "ready", note: "tested against a simulated Gmail; needs your own Google OAuth client" },
-  { name: "GitHub", phase: 12, status: "planned" },
+  { name: "GitHub", phase: 12, status: "ready", note: "tested against a simulated GitHub; needs your own GitHub App" },
   { name: "Finance (statement import)", phase: 13, status: "planned" },
   { name: "Calendar & documents", phase: 16, status: "planned" },
 ];
@@ -43,7 +43,7 @@ export const INTEGRATIONS: Integration[] = [
   { id: "xai", name: "xAI Grok", description: "Cloud language model.", phase: 3, status: "provider", requires: "Your xAI API key" },
   { id: "gmail", name: "Gmail", description: "Read, triage and draft email. Sending always needs your approval.", phase: 11, status: "built", href: "/mail", requires: "Your own Google OAuth client and consent" },
   { id: "calendar", name: "Google Calendar", description: "Schedule awareness and event drafts.", phase: 16, status: "planned", requires: "Google OAuth consent" },
-  { id: "github", name: "GitHub", description: "Repositories, issues and pull requests.", phase: 12, status: "planned", requires: "A GitHub App or fine-grained token" },
+  { id: "github", name: "GitHub", description: "Analyse repositories, review pull requests, manage issues and branches. Merging always needs your approval.", phase: 12, status: "built", href: "/github", requires: "Your own GitHub App, installed on the repositories you choose" },
   { id: "statements", name: "Bank statements (CSV/PDF)", description: "Import statements you download. JARVIS never stores banking passwords, PINs or OTPs.", phase: 13, status: "planned", requires: "Files you choose to import" },
   { id: "linkedin", name: "LinkedIn", description: "Career tools. No public API for personal automation.", phase: 15, status: "blocked", requires: "Official API access (not available to individuals)" },
   { id: "swiggy", name: "Swiggy / Blinkit", description: "Food and grocery ordering. No public ordering API.", phase: 14, status: "blocked", requires: "Official partner API access" },

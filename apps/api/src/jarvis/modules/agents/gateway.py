@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -50,6 +51,12 @@ class Decision:
     reason: str
 
 
+# Record ids and commit SHAs are not card or account numbers, but often hold 10+ digits in a row.
+_IDS = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b|\b[0-9a-f]{40}\b"
+)
+
+
 def authorize(
     agent: AgentSpec,
     tool_name: str,
@@ -74,7 +81,10 @@ def authorize(
     if tool.blocked is not None:
         return Decision("deny", effective, f"Not available: {tool.blocked}")
     if effective >= 2:
-        why = sensitive_reason(json.dumps(args, ensure_ascii=False))
+        # Only what the agent wrote is checked. "_" keys are bound by the tool from the real target (the
+        # orchestrator drops any the model sends): a 40-character commit SHA often has 10+ digits in a row.
+        written = {k: v for k, v in args.items() if not k.startswith("_")}
+        why = sensitive_reason(_IDS.sub("", json.dumps(written, ensure_ascii=False)))
         if why:
             return Decision("deny", effective, f"Refused by security policy: {why}.")
     if effective == 1:

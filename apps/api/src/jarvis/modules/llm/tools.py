@@ -671,13 +671,6 @@ TOOLS: dict[str, Tool] = {
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
         _blocked("web_search", "Search the web.", 1, "Web research arrives in Phase 16.", {"query": _TEXT}),
         _blocked(
-            "github_create_issue",
-            "Open a GitHub issue.",
-            3,
-            "GitHub is not connected (Phase 12, needs a GitHub App).",
-            {"repo": _TEXT, "title": _TEXT, "body": _TEXT},
-        ),
-        _blocked(
             "finance_summary",
             "Summarise spending from imported statements.",
             1,
@@ -766,3 +759,10 @@ from jarvis.modules.mail.tools import mail_tools  # noqa: E402
 for _tool in mail_tools():
     TOOLS[_tool.name] = _tool
 MAIL_TOOLS = frozenset(t for t in TOOLS if t.startswith("mail_"))
+
+# ---- GitHub (Phase 12, ADR 0013). Read-only GitHub tools are also offered in chat.
+from jarvis.modules.github.tools import github_tools  # noqa: E402
+
+for _tool in github_tools():
+    TOOLS[_tool.name] = _tool
+GITHUB_TOOLS = frozenset(t for t in TOOLS if t.startswith("github_"))

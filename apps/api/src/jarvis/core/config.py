@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -140,6 +140,13 @@ class Settings(BaseSettings):
     )
     gmail_api_url: str = Field(default="https://gmail.googleapis.com/gmail/v1", alias="JARVIS_GMAIL_API_URL")
 
+    # GitHub (Phase 12, ADR 0013): the owner's own GitHub App, installed on the repositories they choose.
+    github_app_id: str = Field(default="", alias="JARVIS_GITHUB_APP_ID")
+    github_private_key_path: Path | None = Field(default=None, alias="JARVIS_GITHUB_PRIVATE_KEY_PATH")
+    github_installation_id: str = Field(default="", alias="JARVIS_GITHUB_INSTALLATION_ID")
+    # Changeable only in automated tests (a local stand-in for GitHub).
+    github_api_url: str = Field(default="https://api.github.com", alias="JARVIS_GITHUB_API_URL")
+
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
     # crashed or was killed) is picked up again by the sweeper.
@@ -212,6 +219,8 @@ class Settings(BaseSettings):
             getattr(self, k) != v for k, v in google_defaults.items()
         ):
             raise ValueError("Google endpoint URLs can only be changed in automated tests (JARVIS_ENV=test)")
+        if self.env is not Environment.TEST and self.github_api_url != "https://api.github.com":
+            raise ValueError("The GitHub API URL can only be changed in automated tests (JARVIS_ENV=test)")
         if self.embed_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_EMBED_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.env is Environment.PRODUCTION:
@@ -227,6 +236,10 @@ class Settings(BaseSettings):
             return self.workspace_root
         base = ENV_FILE.parent if ENV_FILE is not None else Path.cwd()
         return base / "data" / "workspaces"
+
+    @property
+    def github_configured(self) -> bool:
+        return bool(self.github_app_id.strip() and self.github_private_key_path is not None)
 
     @property
     def gmail_configured(self) -> bool:

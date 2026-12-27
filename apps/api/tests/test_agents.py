@@ -179,8 +179,32 @@ def test_gateway_decisions() -> None:
     assert (d.outcome, d.reason) == ("deny", "The Core Agent is not allowed to use 'forget_memory'.")
     assert auth(core, "rm_rf", {}, auto_reversible=True).outcome == "deny"
     # Integration not built: refused even for the agent that owns it.
-    d = auth(REGISTRY["github"], "github_create_issue", {"title": "x"}, auto_reversible=True)
-    assert d.outcome == "deny" and "GitHub" in d.reason
+    d = auth(REGISTRY["commerce"], "place_order", {"store": "x"}, auto_reversible=True)
+    assert d.outcome == "deny" and "Swiggy" in d.reason
+    # Values bound by a tool's assess hook ("_" keys, e.g. a commit SHA) are not mistaken for card numbers,
+    # but a long number the agent wrote itself is still refused.
+    gh = REGISTRY["github"]
+    sha = "1234567890123456789012345678901234567890"
+    d = auth(
+        gh,
+        "github_merge_pull_request",
+        {"repo": "a/b", "number": 7, "_head_sha": sha},
+        auto_reversible=True,
+        level=4,
+    )
+    assert (d.outcome, d.level) == ("approval", 4)
+    d = auth(
+        gh,
+        "github_create_issue",
+        {"repo": "a/b", "title": "x", "body": "card 4111 1111 1111 1111"},
+        auto_reversible=True,
+    )
+    assert d.outcome == "deny" and "security policy" in d.reason
+    # Record ids are not account numbers either: a UUID with a long run of digits is fine.
+    d = auth(
+        email, "mail_send_draft", {"draft_id": "12345678-9012-4345-8789-012345678901"}, auto_reversible=True
+    )
+    assert (d.outcome, d.level) == ("approval", 4)
     # A built integration (Phase 11): sending email always waits for the owner, with a typed code.
     d = auth(email, "mail_send_draft", {"draft_id": "x"}, auto_reversible=True)
     assert (d.outcome, d.level) == ("approval", 4)
@@ -219,6 +243,17 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         "mail_digest",
         "mail_search",
         "mail_read_thread",
+        "github_list_repos",
+        "github_repo_overview",
+        "github_read_file",
+        "github_commit_analysis",
+        "github_branches",
+        "github_pull_requests",
+        "github_pull_request",
+        "github_issues",
+        "github_checks",
+        "github_vulnerabilities",
+        "github_project_changes",
     }
 
 

@@ -136,6 +136,10 @@ jobs:
       JARVIS_GOOGLE_TOKEN_URL: http://127.0.0.1:11510/token
       JARVIS_GOOGLE_REVOKE_URL: http://127.0.0.1:11510/revoke
       JARVIS_GMAIL_API_URL: http://127.0.0.1:11510/gmail/v1
+      # GitHub (Phase 12): test-only stand-in, see apps/api/tests/fake_github.py (throwaway App key, invented repos)
+      JARVIS_GITHUB_APP_ID: "424242"
+      JARVIS_GITHUB_PRIVATE_KEY_PATH: /tmp/jarvis-e2e-github-app.pem
+      JARVIS_GITHUB_API_URL: http://127.0.0.1:11520
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -158,6 +162,7 @@ jobs:
           python -m jarvis.devtools reset-test-db
           nohup python tests/e2e_fake_model_server.py 11500 > fake-model.log 2>&1 &
           nohup python tests/fake_gmail.py 11510 > fake-google.log 2>&1 &
+          nohup python tests/fake_github.py 11520 /tmp/jarvis-e2e-github-app.pem > fake-github.log 2>&1 &
           nohup python -m jarvis > api.log 2>&1 &
       - name: Build and start web
         working-directory: apps/web

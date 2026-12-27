@@ -243,6 +243,36 @@ See [ADR 0006](adr/0006-long-term-memory.md).
 - **Testability:** the four Google URLs are settings that `_guard` refuses to change outside `JARVIS_ENV=test`;
   tests and E2E use `tests/fake_gmail.py`.
 
-## 11. Integrations **(planned, Phases 12–16)**
+## 10e. GitHub **(built, Phase 12 — see ADR 0013)** {#github}
+
+- **Auth:** the owner's own GitHub App. JARVIS signs a 9-minute RS256 JWT (iss = App ID, iat 60 s back) with the
+  private key read from `JARVIS_GITHUB_PRIVATE_KEY_PATH`, finds the single installation (or uses
+  `JARVIS_GITHUB_INSTALLATION_ID`) and exchanges the JWT for a 1-hour installation token, cached in memory only and
+  renewed 5 minutes before expiry or after one 401. Nothing GitHub-issued is stored. One connection pool per event loop.
+- **Model:** `github_reviews` (prepared reviews: head SHA, rule findings, optional model notes, body, posted URL)
+  and `github_imports` (workspace project ↔ repo, branch, base commit, `path → [blob sha, mode]` of what was
+  written, skipped paths, draft pull requests opened).
+- **Reads (L1):** repositories, overview (git tree + languages: stack from manifests, tests, CI, docs, large and
+  sensitive files, findings with reasons), file contents, commit analysis (details of the first 15 commits),
+  branches with protection, check runs and statuses, Actions runs, pull requests with files and patches, issues,
+  Dependabot alerts (403/404 → "not available" with the reason) plus a masked secret-pattern check over up to 60
+  files.
+- **Writes:** branches only under `jarvis/` for agents and never over an existing name (L2); import into a
+  workspace (L2); issues, comments, close, review (posted as `COMMENT` with `commit_id`, never `APPROVE`), draft
+  pull request, re-run failed jobs (L3). Merge is L3, or L4 when the base branch is protected; the tool's `assess`
+  binds head SHA, base, protection and any refusal into the approval, and the merge call sends that SHA so GitHub
+  refuses if new commits arrived. Refused while checks fail, while a draft, or with conflicts. The owner's endpoint
+  needs `confirm` and, for a protected base, the branch name typed.
+- **Prepare pull request:** diff the workspace project against the import record (added/changed/deleted); if the
+  branch moved, compare `base...head` and refuse when upstream touched the same files; then blobs → tree on the
+  base tree → commit with the base as parent → new ref `jarvis/<slug>-<6 hex>` → draft pull request. Skipped files
+  are never touched. README drafts are written into the project with `base_version`, so a concurrent edit is merged
+  or refused rather than overwritten.
+- **Model use:** optional review notes on the diff and README drafts from the file list, manifests and the existing
+  README, both wrapped with an UNTRUSTED notice; without a model the rule checks still run and no README is written.
+- **Testability:** `JARVIS_GITHUB_API_URL` can change only when `JARVIS_ENV=test`; tests and E2E use
+  `tests/fake_github.py`, which generates a throwaway key pair and verifies the JWT.
+
+## 11. Integrations **(planned, Phases 13–16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Google Pay transaction history, Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

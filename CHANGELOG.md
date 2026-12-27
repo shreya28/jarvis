@@ -2,6 +2,26 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.12.0] — 2026-12-27
+
+### Added — Phase 12 (GitHub)
+- GitHub through the REST API as **your own GitHub App** (RS256 App JWT → 1-hour installation token, in memory only). Settings `JARVIS_GITHUB_APP_ID`, `JARVIS_GITHUB_PRIVATE_KEY_PATH`, optional `JARVIS_GITHUB_INSTALLATION_ID`. See ADR 0013.
+- Repository analysis: overview from the git tree and languages (stack, tests, CI workflows, docs, large and sensitive files) with rule-based findings and their reasons; commit analysis (authors, kinds, most-changed files, large commits, unclear messages); branches with protection, checks, Actions runs.
+- Pull request reviews: rule checks on the diff (debug statements, new TODOs, code without tests, large changes, sensitive files, deleted files) plus optional model notes limited to the diff; posted only as a **comment** pinned to the reviewed commit, never as an approval; a review gone stale is refused.
+- Merging: refused while checks fail, while a draft or with conflicts; the merge sends the reviewed head SHA so new commits stop it; protected bases need the branch name typed by you, or an agent's L4 request approved with a code.
+- Issues (open, comment, close), `jarvis/` branches (never reusing an existing name), re-running failed Actions jobs.
+- Vulnerabilities: Dependabot alerts (with the reason when unavailable) plus JARVIS's own masked secret-pattern check.
+- Workspace import and draft pull requests: text files of a branch go into a workspace project (hidden, binary, over-1 MB and secret-holding files skipped); changes made there by you, agents or Forge go to a new `jarvis/…` branch as a **draft** pull request, after comparing with upstream and refusing when the same files changed. README drafts from the repository's own files with [CONFIRM: …] placeholders, written with merge-on-save.
+- GitHub Agent (now "limited": works once your App is installed) with 20 tools from L1 to L4; read-only GitHub tools are also available in chat. Repository text is marked as untrusted input.
+- Web: **GitHub** page (setup steps; repository picker; overview, pull requests with review and merge, issues, branches, commits, security, workspace import, README and draft pull request).
+- Tests run against `tests/fake_github.py`, a local stand-in for GitHub's documented endpoints with a throwaway key and invented repositories; the API URL can be changed only when `JARVIS_ENV=test`.
+
+### Changed
+- The blocked `github_create_issue` placeholder tool is replaced by the GitHub tools.
+
+### Fixed
+- Permission gateway: the rule against long numbers in agent arguments no longer refuses record ids (UUIDs) and commit SHAs, which made some sends, merges and workspace actions fail at random. Values a tool binds from the real target (`_` keys) are not scanned, and a model can no longer supply them itself.
+
 ## [0.11.0] — 2026-12-26
 
 ### Added — Phase 11 (Gmail)

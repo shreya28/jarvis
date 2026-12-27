@@ -577,6 +577,11 @@ def _gateway_runner(
             args = parse_args(raw_args)
         except (json.JSONDecodeError, ValueError) as exc:
             return False, {"error": f"Invalid arguments: {exc}"}
+        # Keys starting with "_" are bound by a tool's `assess` hook from the real target (a commit SHA, a
+        # button's label, a draft's recipient). A model may not supply them itself.
+        if any(k.startswith("_") for k in args):
+            args = {k: v for k, v in args.items() if not k.startswith("_")}
+            raw_args = json.dumps(args)
         assessed: int | None = None
         tool = TOOLS.get(name)
         if tool is not None and tool.assess is not None and name in spec.tools and tool.blocked is None:

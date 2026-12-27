@@ -26,6 +26,9 @@ from jarvis.modules.computer.router import router as computer_router
 from jarvis.modules.conversations.router import router as conversations_router
 from jarvis.modules.forge import engine as forge_engine
 from jarvis.modules.forge.router import router as forge_router
+from jarvis.modules.github import service as github
+from jarvis.modules.github.client import close_shared as close_github_http
+from jarvis.modules.github.router import router as github_router
 from jarvis.modules.health.router import router as health_router
 from jarvis.modules.llm.router import router as llm_router
 from jarvis.modules.mail import service as mail
@@ -70,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.computer_sweeper = asyncio.create_task(computer.idle_sweeper(app.state.db))
         # Gmail (ADR 0012): due follow-up reminders become notifications.
         mail.configure(settings)
+        github.configure(settings)  # ADR 0013: agent tools use the app's settings
         app.state.mail_sweeper = asyncio.create_task(
             mail.follow_up_sweeper(app.state.db, settings.mail_sweep_seconds)
         )
@@ -95,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.gather(*pending, return_exceptions=True)
             await computer.state().browser.close_all()
             await app.state.voice.stop()
+            await close_github_http()
             await app.state.redis.aclose()
             await app.state.db.dispose()
             log.info("shutdown")
@@ -135,6 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(forge_router)
     v1.include_router(computer_router)
     v1.include_router(mail_router)
+    v1.include_router(github_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app
