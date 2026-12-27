@@ -128,14 +128,15 @@ async def test_registry_lists_fifteen_agents_honestly(client: httpx.AsyncClient)
         "finance", "commerce", "career", "document", "security", "qa", "productivity",
     }  # fmt: skip
     # Integrations that are not built are marked, and their tools are reported as unavailable.
-    assert agents["commerce"]["status"] == "planned"
-    assert agents["commerce"]["tools"][0] == {
-        "name": "place_order",
-        "description": "Place a food or grocery order.",
+    assert agents["career"]["status"] == "planned"
+    assert agents["career"]["tools"][0] == {
+        "name": "submit_job_application",
+        "description": "Submit a job application.",
         "level": 4,
         "available": False,
-        "blocked": "No authorised Swiggy/Blinkit API is available (Phase 14).",
+        "blocked": "Career tools arrive in Phase 15; applications always need your approval.",
     }
+    assert agents["commerce"]["status"] == "limited"
     assert agents["memory"]["status"] == "live"
     assert all(t["available"] for t in agents["memory"]["tools"])
     assert (await client.get(A)).status_code == 401
@@ -179,8 +180,8 @@ def test_gateway_decisions() -> None:
     assert (d.outcome, d.reason) == ("deny", "The Core Agent is not allowed to use 'forget_memory'.")
     assert auth(core, "rm_rf", {}, auto_reversible=True).outcome == "deny"
     # Integration not built: refused even for the agent that owns it.
-    d = auth(REGISTRY["commerce"], "place_order", {"store": "x"}, auto_reversible=True)
-    assert d.outcome == "deny" and "Swiggy" in d.reason
+    d = auth(REGISTRY["career"], "submit_job_application", {"job_url": "x"}, auto_reversible=True)
+    assert d.outcome == "deny" and "Phase 15" in d.reason
     # Values bound by a tool's assess hook ("_" keys, e.g. a commit SHA) are not mistaken for card numbers,
     # but a long number the agent wrote itself is still refused.
     gh = REGISTRY["github"]
@@ -227,7 +228,7 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         ctx = ToolContext(session=s, user_id=user_id, timezone="Asia/Kolkata")
         ok, res = await run_tool(ctx, "forget_memory", '{"subject": "x"}')
         assert not ok and "permission gateway" in res["error"]
-        ok, res = await run_tool(ctx, "place_order", "{}", cleared_level=4)
+        ok, res = await run_tool(ctx, "submit_job_application", "{}", cleared_level=4)
         assert not ok and res["error"].startswith("Not available")
     from jarvis.modules.llm.tools import tool_schemas
 
@@ -259,6 +260,12 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         "finance_budgets",
         "finance_recurring",
         "finance_goals",
+        "commerce_search",
+        "commerce_cart",
+        "commerce_lists",
+        "commerce_recommendations",
+        "commerce_orders",
+        "commerce_track",
     }
 
 
@@ -533,9 +540,7 @@ async def test_l4_needs_the_typed_code_and_blocked_tools_never_run(
     app: FastAPI, client: httpx.AsyncClient
 ) -> None:
     h = await owner(client)
-    aid = await _raw_approval(
-        app, await _user_id(client, h), "place_order", {"store": "x", "items": ["milk"]}
-    )
+    aid = await _raw_approval(app, await _user_id(client, h), "submit_job_application", {"job_url": "x"})
     ap = (await client.get(AP, headers=h)).json()["items"][0]
     assert ap["needs_code"] is True and len(ap["confirm_code"]) == 6
 

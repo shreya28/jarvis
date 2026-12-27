@@ -21,6 +21,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "Gmail", phase: 11, status: "ready", note: "tested against a simulated Gmail; needs your own Google OAuth client" },
   { name: "GitHub", phase: 12, status: "ready", note: "tested against a simulated GitHub; needs your own GitHub App" },
   { name: "Finance", phase: 13, status: "live", note: "imports CSV and text-PDF statements you download; no bank connection; payments are prepared, never made" },
+  { name: "Shopping (Swiggy)", phase: 14, status: "ready", note: "tested against a simulated Swiggy MCP server; live once you sign in with Swiggy; Blinkit blocked" },
   { name: "Calendar & documents", phase: 16, status: "planned" },
 ];
 
@@ -48,5 +49,6 @@ export const INTEGRATIONS: Integration[] = [
   { id: "googlepay", name: "Google Pay", description: "No API for personal transaction history. UPI payments appear in your bank statement; Google Pay's own statement download is not yet verified with JARVIS.", phase: 13, status: "blocked", requires: "None available to individuals" },
   { id: "account-aggregator", name: "Account Aggregator", description: "RBI's consent-based bank data sharing. Only regulated institutions can receive data, not personal apps.", phase: 13, status: "blocked", requires: "A licence as a regulated financial institution" },
   { id: "linkedin", name: "LinkedIn", description: "Career tools. No public API for personal automation.", phase: 15, status: "blocked", requires: "Official API access (not available to individuals)" },
-  { id: "swiggy", name: "Swiggy / Blinkit", description: "Food and grocery ordering. No public ordering API.", phase: 14, status: "blocked", requires: "Official partner API access" },
+  { id: "swiggy", name: "Swiggy Instamart & Food", description: "Search, compare, lists, cart and orders through Swiggy's official MCP servers. Every order needs you to type PLACE ORDER.", phase: 14, status: "built", href: "/shopping", requires: "Your Swiggy sign-in on Swiggy's own page" },
+  { id: "blinkit", name: "Blinkit", description: "No official API or MCP server. JARVIS does not scrape apps or websites.", phase: 14, status: "blocked", requires: "An official Blinkit API (none available)" },
 ];

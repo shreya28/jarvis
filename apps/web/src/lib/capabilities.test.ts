@@ -14,10 +14,15 @@ describe("capability registry", () => {
   });
   it("flags integrations without an authorised API as blocked", () => {
     const blocked = INTEGRATIONS.filter((i) => i.status === "blocked").map((i) => i.id);
-    expect(blocked).toEqual(expect.arrayContaining(["linkedin", "swiggy", "googlepay", "account-aggregator"]));
+    expect(blocked).toEqual(expect.arrayContaining(["linkedin", "blinkit", "googlepay", "account-aggregator"]));
+    expect(blocked).not.toContain("swiggy");
   });
   it("lists finance as statement import only, never a bank connection", () => {
     expect(INTEGRATIONS.find((i) => i.id === "statements")).toMatchObject({ status: "built", href: "/finance" });
     expect(CAPABILITIES.find((c) => c.name === "Finance")?.status).toBe("live");
+  });
+  it("lists Swiggy as built but ready only after the owner signs in, and Blinkit as blocked", () => {
+    expect(INTEGRATIONS.find((i) => i.id === "swiggy")).toMatchObject({ status: "built", href: "/shopping" });
+    expect(CAPABILITIES.find((c) => c.name === "Shopping (Swiggy)")?.status).toBe("ready");
   });
 });

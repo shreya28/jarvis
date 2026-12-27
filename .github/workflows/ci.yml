@@ -140,6 +140,9 @@ jobs:
       JARVIS_GITHUB_APP_ID: "424242"
       JARVIS_GITHUB_PRIVATE_KEY_PATH: /tmp/jarvis-e2e-github-app.pem
       JARVIS_GITHUB_API_URL: http://127.0.0.1:11520
+      # Shopping (Phase 14): test-only stand-in for Swiggy's MCP servers, see apps/api/tests/fake_swiggy.py
+      JARVIS_SWIGGY_MCP_URL: http://127.0.0.1:11530
+      JARVIS_SWIGGY_REDIRECT_URI: http://127.0.0.1:3040/api/v1/commerce/oauth/callback
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -163,6 +166,7 @@ jobs:
           nohup python tests/e2e_fake_model_server.py 11500 > fake-model.log 2>&1 &
           nohup python tests/fake_gmail.py 11510 > fake-google.log 2>&1 &
           nohup python tests/fake_github.py 11520 /tmp/jarvis-e2e-github-app.pem > fake-github.log 2>&1 &
+          nohup python tests/fake_swiggy.py 11530 > fake-swiggy.log 2>&1 &
           nohup python -m jarvis > api.log 2>&1 &
       - name: Build and start web
         working-directory: apps/web

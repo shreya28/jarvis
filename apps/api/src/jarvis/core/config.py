@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -147,6 +147,14 @@ class Settings(BaseSettings):
     # Changeable only in automated tests (a local stand-in for GitHub).
     github_api_url: str = Field(default="https://api.github.com", alias="JARVIS_GITHUB_API_URL")
 
+    # ---- Commerce (Phase 14, ADR 0015): Swiggy's official MCP servers; the owner signs in with Swiggy. ----
+    # No key is needed (dynamic client registration). Swiggy accepts HTTPS redirects, or localhost.
+    swiggy_redirect_uri: str = Field(
+        default="http://localhost:3040/api/v1/commerce/oauth/callback", alias="JARVIS_SWIGGY_REDIRECT_URI"
+    )
+    # Test only: point at tests/fake_swiggy.py.
+    swiggy_mcp_url: str = Field(default="https://mcp.swiggy.com", alias="JARVIS_SWIGGY_MCP_URL")
+
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
     # crashed or was killed) is picked up again by the sweeper.
@@ -221,6 +229,8 @@ class Settings(BaseSettings):
             raise ValueError("Google endpoint URLs can only be changed in automated tests (JARVIS_ENV=test)")
         if self.env is not Environment.TEST and self.github_api_url != "https://api.github.com":
             raise ValueError("The GitHub API URL can only be changed in automated tests (JARVIS_ENV=test)")
+        if self.env is not Environment.TEST and self.swiggy_mcp_url != "https://mcp.swiggy.com":
+            raise ValueError("The Swiggy MCP URL can only be changed in automated tests (JARVIS_ENV=test)")
         if self.embed_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_EMBED_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.env is Environment.PRODUCTION:

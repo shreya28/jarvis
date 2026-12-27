@@ -316,6 +316,41 @@ See [ADR 0006](adr/0006-long-term-memory.md).
   budget, recategorise; L3 prepare payment (approval). No delete, import or transfer tool. Tool outputs give amounts
   in paise with a note; the Finance Agent's prompt requires ₹ with Indian grouping and forbids investment advice.
 
-## 11. Integrations **(planned, Phases 14–16)**
+## 10g. Commerce **(built, Phase 14 — see ADR 0015)** {#commerce}
 
-Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Swiggy/Blinkit catalogues, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.
+- **Provider:** Swiggy's official MCP servers (`https://mcp.swiggy.com/im` Instamart, `/food` Swiggy Food),
+  Streamable HTTP JSON-RPC (`initialize`, `tools/list`, `tools/call`, `Mcp-Session-Id`, JSON or SSE answers) through
+  a small client on httpx (`commerce/mcp.py`; no MCP SDK). The base URL can change only when `JARVIS_ENV=test`.
+  Blinkit is listed as blocked (no official API or MCP); there is no scraping path.
+- **Sign-in:** OAuth 2.1 from the server's metadata: dynamic client registration as a public client, authorisation
+  code + PKCE (S256), state stored hashed with a sealed verifier (10 minutes, single use), tokens sealed with
+  AES-GCM (HKDF from the secret key). Access tokens are refreshed 2 minutes before expiry and once on a 401; a failed
+  refresh or a 419 marks the account "reconnect". Disconnect calls Swiggy's logout and deletes the account row.
+- **Schemas, not guesses:** tool input schemas are read from `tools/list` (cached 10 minutes per user and server).
+  JARVIS's intent (query, address, items, order id) is mapped onto the properties the schema lists through a small
+  synonym table; a required property it cannot fill refuses the call with the schema's name instead of guessing.
+  Cart items are built from the schema's item properties using the product's own ids.
+- **Normalisation:** results are walked for product-like objects and variants; price/MRP to paise (₹ strings,
+  numbers, `{value}`), pack sizes (`2 x 500 ml` → 1,000 ml), unit price per 100 g / 100 ml / piece, rating 0–5,
+  review counts (`2.1k`, `1 lakh`), availability. Missing fields stay null and are shown as "not given".
+  Comparison picks lowest price, best value (unit price), best rated (≥ 20 reviews) and biggest discount among
+  products not out of stock, each with a reason; the fields missing for some products are listed.
+- **Local data (`commerce_*`):** account (sealed tokens, address id and label only), OAuth states, lists and items
+  (an item may keep a product snapshot: name, pack, price when added, ids), orders placed through JARVIS (store,
+  order id, status, total, items, who placed it). Swiggy order history is read live and not copied.
+- **Cart and checkout:** the cart is replaced with the complete wanted list (≤ 40 items, quantity 1–20) and read
+  back. A cart fingerprint (items, counts, prices, total) is shown with the cart; checkout re-reads the cart and
+  refuses if the fingerprint differs, if it is empty or if no address is chosen. Owner checkout needs the typed
+  phrase PLACE ORDER. `PENDING_PAYMENT` answers keep the order "pending payment" until `check_payment_status`
+  reports success, then `confirm_order` is called. No payment details are handled.
+- **Recommendations:** repeat purchases from orders and finished list items (median gap, due at ≥ 80% of it) with
+  their reason, plus Swiggy's "your go-to items".
+- **Agent tools:** L1 search (results carry refs `p1…`, never Swiggy ids), cart, lists, recommendations, orders,
+  track (also in chat); L2 add to list; L3 prepare cart (refs resolved server-side from the agent's own latest search
+  within 30 minutes and bound into the approval); L4 checkout (approval + typed code; the approval binds the cart
+  fingerprint, total, items and address, and execution refuses if the cart changed). Seller text is marked
+  untrusted in tool output.
+
+## 11. Integrations **(planned, Phases 15–16)**
+
+Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Blinkit, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

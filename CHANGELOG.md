@@ -2,6 +2,21 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.14.0] — 2026-12-27
+
+### Added — Phase 14 (Commerce)
+- Shopping through **Swiggy's official MCP servers** (Swiggy Builders Club): Instamart (`/im`) and Swiggy Food (`/food`). Investigation in ADR 0015; Blinkit has no official API or MCP and is listed as blocked (no scraping).
+- Sign-in with Swiggy: OAuth 2.1 with dynamic client registration and PKCE on Swiggy's own page; tokens sealed (AES-GCM); refresh before expiry and on 401; "reconnect" after revocation; disconnect signs out at Swiggy. Settings `JARVIS_SWIGGY_REDIRECT_URI` and (tests only) `JARVIS_SWIGGY_MCP_URL`.
+- A small MCP client (Streamable HTTP, JSON and SSE answers, sessions, 401/419/429 handling) and schema-driven arguments: tool inputs are read from Swiggy's `tools/list`, and a call JARVIS cannot map is refused, never guessed.
+- Live search with comparisons: price, MRP and discount, pack size, unit price (per 100 g / 100 ml / piece), rating, review count, availability; picks for lowest price, best value, best rated and biggest discount with reasons. Fields Swiggy does not give are shown as "not given".
+- Shopping lists with product snapshots, list to cart, cart preparation and clearing, checkout bound to the cart you confirmed (typed PLACE ORDER, refused if the cart changed), payment status and confirmation for orders that need payment in your own app, orders placed through JARVIS, Swiggy order history and live tracking, explainable recommendations from your own buying pattern plus Swiggy's go-to items, erase.
+- Commerce Agent (limited until you connect Swiggy) with 9 tools: L1 search, cart, lists, recommendations, orders, track (also in chat); L2 add to list; L3 prepare cart (approval, products by search ref resolved server-side); L4 checkout (approval + typed code, bound to the cart's fingerprint, total, items and address).
+- Web: **Shopping** page (connect and address, search and comparison, lists, cart and checkout, orders and tracking, suggestions, erase); Integrations list Swiggy as built and Blinkit as blocked.
+- Tests: `tests/fake_swiggy.py`, a local stand-in with Swiggy's documented tool names and an invented catalogue, used by the API tests, the browser test and CI.
+
+### Changed
+- The blocked `place_order` placeholder tool is replaced by the commerce tools.
+
 ## [0.13.0] — 2026-12-27
 
 ### Added — Phase 13 (Finance)

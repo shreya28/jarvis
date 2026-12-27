@@ -4,6 +4,7 @@ from jarvis.db.base import Base
 from jarvis.modules.agents import models as _agents  # noqa: F401
 from jarvis.modules.audit import models as _audit  # noqa: F401
 from jarvis.modules.auth import models as _auth  # noqa: F401
+from jarvis.modules.commerce import models as _commerce  # noqa: F401
 from jarvis.modules.computer import models as _computer  # noqa: F401
 from jarvis.modules.conversations import models as _conversations  # noqa: F401
 from jarvis.modules.finance import models as _finance  # noqa: F401

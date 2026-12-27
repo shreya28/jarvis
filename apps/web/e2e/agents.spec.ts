@@ -25,9 +25,12 @@ test("registry shows all fifteen agents honestly", async ({ signedIn: page, cons
   await page.getByRole("radio", { name: "All agents" }).click();
   const list = page.getByRole("list", { name: "Agents" });
   await expect(list.getByRole("listitem").filter({ has: page.getByRole("heading") })).toHaveCount(15);
+  const career = list.getByRole("listitem", { name: "Career Agent" });
+  await expect(career).toContainText("Not connected");
   const commerce = list.getByRole("listitem", { name: "Commerce Agent" });
-  await expect(commerce).toContainText("Not connected");
-  await expect(commerce).toContainText("No authorised Swiggy/Blinkit API");
+  await expect(commerce).toContainText("Limited");
+  await expect(commerce).toContainText("connect your Swiggy account");
+  await expect(commerce).toContainText("Blinkit has no authorised access");
   await expect(list.getByRole("listitem", { name: "Memory Agent" })).toContainText("Live");
   await expectAccessible(page);
   expect(consoleErrors).toEqual([]);

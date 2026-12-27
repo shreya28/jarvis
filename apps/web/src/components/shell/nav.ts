@@ -13,6 +13,7 @@ import {
   MessagesSquare,
   PlugZap,
   Settings,
+  ShoppingCart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +29,7 @@ export const NAV_PRIMARY: NavItem[] = [
   { href: "/mail", label: "Mail", icon: Mail, description: "Gmail: triage, summaries, drafts and follow-ups", keywords: "email gmail inbox reply draft" },
   { href: "/github", label: "GitHub", icon: GitPullRequest, description: "Repositories, pull request reviews, issues and branches", keywords: "github repo pull request review issue branch merge commit" },
   { href: "/finance", label: "Finance", icon: IndianRupee, description: "Spending, budgets, subscriptions and savings goals from your statements", keywords: "money budget spending expenses statement upi bank subscriptions savings" },
+  { href: "/shopping", label: "Shopping", icon: ShoppingCart, description: "Swiggy Instamart and Food: search, compare, lists, cart and orders", keywords: "swiggy instamart grocery food order cart compare price list blinkit" },
   { href: "/memory", label: "Memory", icon: Brain, description: "What JARVIS remembers", keywords: "facts knowledge" },
   { href: "/integrations", label: "Integrations", icon: PlugZap, description: "Connected services", keywords: "gmail github calendar" },
 ];

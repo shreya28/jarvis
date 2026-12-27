@@ -671,13 +671,6 @@ TOOLS: dict[str, Tool] = {
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
         _blocked("web_search", "Search the web.", 1, "Web research arrives in Phase 16.", {"query": _TEXT}),
         _blocked(
-            "place_order",
-            "Place a food or grocery order.",
-            4,
-            "No authorised Swiggy/Blinkit API is available (Phase 14).",
-            {"store": _TEXT, "items": {"type": "array", "items": _TEXT}},
-        ),
-        _blocked(
             "submit_job_application",
             "Submit a job application.",
             4,
@@ -766,3 +759,10 @@ from jarvis.modules.finance.tools import finance_tools  # noqa: E402
 for _tool in finance_tools():
     TOOLS[_tool.name] = _tool
 FINANCE_TOOLS = frozenset(t for t in TOOLS if t.startswith("finance_"))
+
+# ---- Commerce (Phase 14, ADR 0015). Read-only commerce tools are also offered in chat.
+from jarvis.modules.commerce.tools import commerce_tools  # noqa: E402
+
+for _tool in commerce_tools():
+    TOOLS[_tool.name] = _tool
+COMMERCE_TOOLS = frozenset(t for t in TOOLS if t.startswith("commerce_"))
