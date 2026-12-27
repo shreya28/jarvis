@@ -45,7 +45,7 @@ _Last updated: 2026-12-27_
 | E2E (Playwright + axe), full suite | 93 | 88 | 1 | 4 (2 by design; mobile copies of the one-time GitHub merge and finance import) |
 | ↳ the failure | | | | desktop computer-use test under load; passed alone (18.7 s) |
 | Web build | 1 | 1 | 0 | 0 |
-| CI (GitHub Actions) | 5 jobs | | | filled in below after the push |
+| CI (GitHub Actions run 52099459988) | 5 jobs | 5 | 0 | 0 (includes the full API suite in one run) |
 | ruff · ruff format · mypy strict | 118 files | clean | 0 | 0 |
 
 ## Known defects

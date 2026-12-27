@@ -65,6 +65,7 @@ small screens without sideways scrolling; axe on each view.
 | `next build` | 1 | 1 | 0 | `/finance` added |
 | ruff · ruff format · mypy strict · tsc · eslint | clean | | | 118 Python source files |
 | Migration up → down → up | 1 | 1 | 0 | dev database |
+| CI run 52099459988 | 5 jobs | 5 | 0 | API (lint, types, full test suite in one run, audit), web, desktop shell, secret scan, E2E |
 
 ## Errors found and fixed
 
