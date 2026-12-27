@@ -351,6 +351,30 @@ See [ADR 0006](adr/0006-long-term-memory.md).
   fingerprint, total, items and address, and execution refuses if the cart changed). Seller text is marked
   untrusted in tool output.
 
-## 11. Integrations **(planned, Phases 15–16)**
+## 10h. Career **(built, Phase 15 — see ADR 0016)** {#career}
+
+- **Sources:** the public job-board APIs of Greenhouse (`boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true`),
+  Lever (`api.lever.co/v0/postings/{site}?mode=json`) and Ashby (`api.ashbyhq.com/posting-api/job-board/{board}`),
+  read-only, no key, through one httpx pool (15 MB cap, 500 roles per board). Board names come from a careers link or
+  a checked name, appended to fixed base URLs; the base URLs can change only when `JARVIS_ENV=test`. LinkedIn's API is
+  blocked (partner-only); the owner's LinkedIn data export is parsed locally (`career/linkedin.py`: five profile
+  CSVs only, 5 MB each, 20 MB in all).
+- **Normalisation (`career/boards.py`):** structured fields first (location, workplace type, Lever salary range,
+  Ashby compensation summary, Greenhouse deadline and metadata), then rule-based extraction from the description
+  (`career/analyze.py`). Unknown fields stay null. Each role stores `verification` (provider, board, API URL, time,
+  "Read from X's own public … job board"); manual roles are `verified: false`.
+- **Matching:** canonical skill vocabulary with synonyms; eligibility from degrees, graduation years and years of
+  experience against the profile; score = skills 60 + eligibility 20 + preferences 20 with reasons. Ranking key:
+  internships (preference), below minimum stipend, paid > unknown > unpaid, score, deadline.
+- **Documents:** templates over the profile with `[CONFIRM: …]` gaps; `claims_check` flags hard skills not in the
+  profile and experience claims above the positions' total. Agent saves that fail it are refused.
+- **Workflow:** application stages with history; agents up to `review`; `approve`, `submit`, outcomes owner-only;
+  `career_request_approval` (L3) binds company, title, link and verification into the approval; nothing is submitted
+  or sent by JARVIS.
+- **Research:** open roles on followed boards plus the Wikipedia REST summary, called only when `JARVIS_CONTACT` is
+  set (it goes in the User-Agent, as Wikimedia asks).
+- **Local data (`career_*`):** profile, sources, opportunities, applications, documents; erase deletes all five.
+
+## 11. Integrations **(planned, Phase 16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Blinkit, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

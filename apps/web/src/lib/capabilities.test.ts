@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CAPABILITIES, INTEGRATIONS } from "@/lib/capabilities";
 
 describe("capability registry", () => {
-  it("never marks a phase live before its checkpoint (currently Phase 13)", () => {
+  it("never marks a phase live before its checkpoint (currently Phase 15)", () => {
     const live = CAPABILITIES.filter((c) => c.status === "live").map((c) => c.phase);
-    expect(Math.max(...live)).toBeLessThanOrEqual(13);
+    expect(Math.max(...live)).toBeLessThanOrEqual(15);
   });
   it("keeps integrations that need the owner's credentials out of live (Gmail until connected)", () => {
     expect(CAPABILITIES.find((c) => c.name === "Gmail")?.status).toBe("ready");
@@ -20,6 +20,11 @@ describe("capability registry", () => {
   it("lists finance as statement import only, never a bank connection", () => {
     expect(INTEGRATIONS.find((i) => i.id === "statements")).toMatchObject({ status: "built", href: "/finance" });
     expect(CAPABILITIES.find((c) => c.name === "Finance")?.status).toBe("live");
+  });
+  it("lists Career as live from public job boards, with the LinkedIn API blocked", () => {
+    expect(CAPABILITIES.find((c) => c.name === "Career")?.status).toBe("live");
+    expect(INTEGRATIONS.find((i) => i.id === "job-boards")).toMatchObject({ status: "built", href: "/career" });
+    expect(INTEGRATIONS.find((i) => i.id === "linkedin")?.status).toBe("blocked");
   });
   it("lists Swiggy as built but ready only after the owner signs in, and Blinkit as blocked", () => {
     expect(INTEGRATIONS.find((i) => i.id === "swiggy")).toMatchObject({ status: "built", href: "/shopping" });

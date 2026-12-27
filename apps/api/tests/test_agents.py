@@ -128,13 +128,14 @@ async def test_registry_lists_fifteen_agents_honestly(client: httpx.AsyncClient)
         "finance", "commerce", "career", "document", "security", "qa", "productivity",
     }  # fmt: skip
     # Integrations that are not built are marked, and their tools are reported as unavailable.
-    assert agents["career"]["status"] == "planned"
-    assert agents["career"]["tools"][0] == {
+    assert agents["career"]["status"] == "limited"
+    assert agents["career"]["tools"][-1] == {
         "name": "submit_job_application",
         "description": "Submit a job application.",
         "level": 4,
         "available": False,
-        "blocked": "Career tools arrive in Phase 15; applications always need your approval.",
+        "blocked": "JARVIS never submits applications: no authorised API lets a person apply on a company's "
+        "board. It prepares the application and asks your approval; you apply on the official page.",
     }
     assert agents["commerce"]["status"] == "limited"
     assert agents["memory"]["status"] == "live"
@@ -181,7 +182,7 @@ def test_gateway_decisions() -> None:
     assert auth(core, "rm_rf", {}, auto_reversible=True).outcome == "deny"
     # Integration not built: refused even for the agent that owns it.
     d = auth(REGISTRY["career"], "submit_job_application", {"job_url": "x"}, auto_reversible=True)
-    assert d.outcome == "deny" and "Phase 15" in d.reason
+    assert d.outcome == "deny" and "never submits applications" in d.reason
     # Values bound by a tool's assess hook ("_" keys, e.g. a commit SHA) are not mistaken for card numbers,
     # but a long number the agent wrote itself is still refused.
     gh = REGISTRY["github"]
@@ -266,6 +267,12 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         "commerce_recommendations",
         "commerce_orders",
         "commerce_track",
+        "career_profile",
+        "career_opportunities",
+        "career_opportunity",
+        "career_analyze_jd",
+        "career_research_company",
+        "career_applications",
     }
 
 

@@ -4,9 +4,9 @@ _Last updated: 2026-12-27_
 
 | Field | Value |
 |---|---|
-| Current phase | **Phase 15 — Career** (next) |
+| Current phase | **Phase 16 — Research, documents, productivity** (next) |
 | Current milestone | — |
-| Completed phases | Phase 0 – Phase 14 (Gmail waits for your Google OAuth client; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in) |
+| Completed phases | Phase 0 – Phase 15 (Gmail waits for your Google OAuth client; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in; Career's LinkedIn API is blocked, the rest works without accounts) |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -28,28 +28,29 @@ _Last updated: 2026-12-27_
 | 12 | GitHub | ✅ Complete · activation blocked | [PHASE_12](PHASE_12.md) · your own GitHub App (JWT → in-memory installation token); repo and commit analysis with reasons, PR reviews posted only as comments, merges pinned to the reviewed SHA and L4 for protected branches, issues, `jarvis/` branches, Dependabot + secret check, workspace import → draft PR after upstream comparison; tested against a local stand-in for GitHub; **live demo on a test repo not done yet**. Also fixed a gateway bug that refused some actions at random since Phase 6 |
 | 13 | Finance | ✅ Complete | [PHASE_13](PHASE_13.md) · statement import (CSV, text PDF) with preview, masking and duplicate detection; explainable categories that learn; summaries, budgets with alerts, recurring and subscriptions, goals, CSV export; prepared UPI payments only; Google Pay API and Account Aggregator blocked (none open to a personal app); **no real statement imported yet** |
 | 14 | Commerce | ✅ Complete · activation waits for your Swiggy sign-in | [PHASE_14](PHASE_14.md) · Swiggy's **official MCP servers** (Instamart, Food) with OAuth 2.1 + PKCE; schema-driven calls (tool inputs read from Swiggy, never guessed); live search with comparisons and "not given" for missing fields; lists, cart, checkout bound to the confirmed cart (typed PLACE ORDER / L4 code), payment status, history, tracking, explainable suggestions; Blinkit **blocked** (no official API); tested against a local stand-in; **no real Swiggy session yet** |
-| 15 | Career | ⏳ Next | LinkedIn automation restricted; public sources only |
-| 16 | Research, documents, productivity | Pending | needs Google Calendar consent |
+| 15 | Career | ✅ Complete · LinkedIn API blocked | [PHASE_15](PHASE_15.md) · discovery from companies' public Greenhouse, Lever and Ashby boards (read live against three real boards), each role with its verified source and every field or "not given"; profile from your LinkedIn data export; JD analysis, eligibility and explained matching; ranking with paid internships first; research incl. Wikipedia with `JARVIS_CONTACT`; resume, cover letter, recruiter message and interview prep from your facts only (invented claims refused); tracker where approve, submit and outcome are yours; JARVIS never applies or contacts anyone |
+| 16 | Research, documents, productivity | ⏳ Next | needs Google Calendar consent |
 | 17 | Mobile companions | Pending | iOS needs macOS/Xcode |
 | 18 | Proactive intelligence | Pending | |
 | 19 | Final audit & release | Pending | |
 
-## Test totals (latest runs, 2026-12-27, Phase 14)
+## Test totals (latest runs, 2026-12-27, Phase 15)
 
 | Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| API (pytest, 384 incl. 4 live, 23 new commerce tests) | 384 | 382 | 0 | 1 (symlink test needs Windows Developer Mode; runs on CI) |
-| ↳ the error | | | | 1 setup error (`test_mail.py`, Redis connection timeout under load in a 35-minute run); `test_mail.py` rerun alone 26/26 |
-| Web (vitest) | 102 | 102 | 0 | 0 |
-| Desktop shell (node --test) | 6 | 6 | 0 | 0 (not re-run in Phase 14; no desktop changes) |
-| E2E (Playwright + axe), full suite | 95 | 86 | 4 | 5 (by design / desktop-only flows) |
-| ↳ the failures | | | | 2 × agents registry (test still expected the old "Not connected" Commerce agent; fixed), 1 × shopping (wrong expected wording; fixed), 1 × mobile workspace (agent run not done within 60 s under load). Rerun of agents, shopping and workspace specs: 12/12 passed, 1 skipped |
+| API (pytest, 405 incl. 8 live, 17 new career tests + 4 live career) | 405 | 402 | 1 | 2 (symlink test needs Windows Developer Mode; Wikipedia live check needs `JARVIS_CONTACT`) |
+| ↳ the failure | | | | live 3-agent run on the local 3B model still running when read (40 min, 54-minute suite); rerun alone passed in 874 s |
+| Web (vitest) | 109 | 109 | 0 | 0 |
+| Desktop shell (node --test) | 6 | 6 | 0 | 0 (not re-run in Phase 15; no desktop changes besides the version) |
+| E2E (Playwright + axe), full suite | 97 | 90 | 1 | 6 (by design / desktop-only flows) |
+| ↳ the failure | | | | the new career test (test counting error); after fixing it and a real bug it found (tracked state missing from the ranked list), career passed 2/2 and agents + career 4/5 then 2/2 |
 | Web build | 1 | 1 | 0 | 0 |
-| CI (GitHub Actions run 52114976650) | 5 jobs | 5 | 0 | 0 (includes the full API suite and full E2E in one run each) |
-| ruff · ruff format · mypy strict | 125 files | clean | 0 | 0 |
+| CI (GitHub Actions) | pending | | | |
+| ruff · ruff format · mypy strict | 133 files | clean | 0 | 0 |
 
 ## Known defects
 
+- Career: the LinkedIn API is blocked (partner-only); only Greenhouse, Lever and Ashby boards are read; extraction is rule-based. See [PHASE_15](PHASE_15.md).
 - Shopping has only been tested against a local stand-in for Swiggy's MCP servers with invented tool schemas; the first real sign-in is the first real test, and Swiggy's documents disagree on whether third-party apps may connect yet. See [PHASE_14](PHASE_14.md).
 - Finance has only been tested on synthetic statements; real bank layouts may need parser fixes. See [PHASE_13](PHASE_13.md).
 - GitHub has only been tested against a local stand-in for the GitHub API; a live run on a test repository is pending the owner's GitHub App. See [PHASE_12](PHASE_12.md).
@@ -59,14 +60,15 @@ _Last updated: 2026-12-27_
 
 ## Architecture decisions
 
-[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway · [ADR 0008](../adr/0008-reliability.md) reliability · [ADR 0009](../adr/0009-collaborative-workspace.md) collaborative workspace · [ADR 0010](../adr/0010-forge.md) JARVIS Forge · [ADR 0011](../adr/0011-computer-use.md) computer use · [ADR 0012](../adr/0012-gmail.md) Gmail · [ADR 0013](../adr/0013-github.md) GitHub · [ADR 0014](../adr/0014-finance.md) finance · [ADR 0015](../adr/0015-commerce.md) commerce
+[ADR 0001](../adr/0001-modular-monolith.md) modular monolith · [ADR 0002](../adr/0002-auth-tokens.md) auth tokens · [ADR 0003](../adr/0003-python-311-runtime.md) Python 3.11 · [ADR 0004](../adr/0004-llm-providers.md) model providers · [ADR 0005](../adr/0005-local-voice.md) local voice · [ADR 0006](../adr/0006-long-term-memory.md) long-term memory · [ADR 0007](../adr/0007-agents-and-permission-gateway.md) agents and permission gateway · [ADR 0008](../adr/0008-reliability.md) reliability · [ADR 0009](../adr/0009-collaborative-workspace.md) collaborative workspace · [ADR 0010](../adr/0010-forge.md) JARVIS Forge · [ADR 0011](../adr/0011-computer-use.md) computer use · [ADR 0012](../adr/0012-gmail.md) Gmail · [ADR 0013](../adr/0013-github.md) GitHub · [ADR 0014](../adr/0014-finance.md) finance · [ADR 0015](../adr/0015-commerce.md) commerce · [ADR 0016](../adr/0016-career.md) career
 
 ## Next implementation steps
 
-1. Phase 15: Career (public sources and documents you provide; never submits applications or contacts anyone without your approval).
-2. Phase 14 live check: sign in with Swiggy on the Shopping page, choose an address and run a search (read-only first).
-3. Phase 12 live check: once your GitHub App is installed on a test repository, run the overview, a review and a merge into a protected test branch.
-4. Phase 11 live check: once you add your Google OAuth client, connect Gmail and run the four requests on your real inbox (read-only first).
+1. Phase 16: Research, documents and productivity (Google Calendar needs your consent).
+2. Career: import your LinkedIn data export and follow a few companies' job boards on the Career page.
+3. Phase 14 live check: sign in with Swiggy on the Shopping page, choose an address and run a search (read-only first).
+4. Phase 12 live check: once your GitHub App is installed on a test repository, run the overview, a review and a merge into a protected test branch.
+5. Phase 11 live check: once you add your Google OAuth client, connect Gmail and run the four requests on your real inbox (read-only first).
 
 ## Waiting on you (optional, not blocking)
 

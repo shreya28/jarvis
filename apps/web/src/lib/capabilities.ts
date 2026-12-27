@@ -22,6 +22,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "GitHub", phase: 12, status: "ready", note: "tested against a simulated GitHub; needs your own GitHub App" },
   { name: "Finance", phase: 13, status: "live", note: "imports CSV and text-PDF statements you download; no bank connection; payments are prepared, never made" },
   { name: "Shopping (Swiggy)", phase: 14, status: "ready", note: "tested against a simulated Swiggy MCP server; live once you sign in with Swiggy; Blinkit blocked" },
+  { name: "Career", phase: 15, status: "live", note: "reads public company job boards (Greenhouse, Lever, Ashby) and your LinkedIn data export; never applies or contacts anyone; LinkedIn API blocked" },
   { name: "Calendar & documents", phase: 16, status: "planned" },
 ];
 
@@ -48,7 +49,8 @@ export const INTEGRATIONS: Integration[] = [
   { id: "statements", name: "Bank statements (CSV/PDF)", description: "Import statements you download. JARVIS never stores banking passwords, PINs or OTPs.", phase: 13, status: "built", href: "/finance", requires: "Files you choose to import" },
   { id: "googlepay", name: "Google Pay", description: "No API for personal transaction history. UPI payments appear in your bank statement; Google Pay's own statement download is not yet verified with JARVIS.", phase: 13, status: "blocked", requires: "None available to individuals" },
   { id: "account-aggregator", name: "Account Aggregator", description: "RBI's consent-based bank data sharing. Only regulated institutions can receive data, not personal apps.", phase: 13, status: "blocked", requires: "A licence as a regulated financial institution" },
-  { id: "linkedin", name: "LinkedIn", description: "Career tools. No public API for personal automation.", phase: 15, status: "blocked", requires: "Official API access (not available to individuals)" },
+  { id: "linkedin", name: "LinkedIn API", description: "Profile and job APIs are partner-only. Import your own LinkedIn data export on the Career page instead.", phase: 15, status: "blocked", requires: "LinkedIn partner access (not available to individuals)" },
+  { id: "job-boards", name: "Company job boards", description: "Reads the public Greenhouse, Lever and Ashby boards of companies you follow. Read-only; applications are yours.", phase: 15, status: "built", href: "/career", requires: "Nothing: these boards are public" },
   { id: "swiggy", name: "Swiggy Instamart & Food", description: "Search, compare, lists, cart and orders through Swiggy's official MCP servers. Every order needs you to type PLACE ORDER.", phase: 14, status: "built", href: "/shopping", requires: "Your Swiggy sign-in on Swiggy's own page" },
   { id: "blinkit", name: "Blinkit", description: "No official API or MCP server. JARVIS does not scrape apps or websites.", phase: 14, status: "blocked", requires: "An official Blinkit API (none available)" },
 ];

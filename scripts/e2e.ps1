@@ -8,7 +8,8 @@
 #   2. Resets the jarvis_test database (never your real one).
 #   3. Builds the web app if needed and starts it on 3040 (unless already running).
 #   4. Starts a scripted stand-in model server on 11500 a stand-in for Google/Gmail on 11510
-#      a stand-in for GitHub on 11520 and a stand-in for Swiggy's MCP servers on 11530
+#      a stand-in for GitHub on 11520, a stand-in for Swiggy's MCP servers on 11530 and a stand-in for
+#      public job boards and Wikipedia on 11540
 #      (tests never use your real models, keys or Google account).
 #   5. Starts the API with JARVIS_ENV=test on 8040, runs Playwright, then stops what it started.
 # The owner password used by the tests is random per run and never written to disk.
@@ -58,6 +59,13 @@ $env:JARVIS_GITHUB_API_URL = "http://127.0.0.1:11520"
 # Your Swiggy account is never used by the tests (test-only URL, see config.py).
 $env:JARVIS_SWIGGY_MCP_URL = "http://127.0.0.1:11530"
 $env:JARVIS_SWIGGY_REDIRECT_URI = "http://127.0.0.1:3040/api/v1/commerce/oauth/callback"
+# Career (Phase 15): a local stand-in for the Greenhouse, Lever and Ashby job boards and Wikipedia on 11540
+# with invented companies. The contact below goes only to that stand-in.
+$env:JARVIS_GREENHOUSE_API_URL = "http://127.0.0.1:11540/greenhouse"
+$env:JARVIS_LEVER_API_URL = "http://127.0.0.1:11540/lever"
+$env:JARVIS_ASHBY_API_URL = "http://127.0.0.1:11540/ashby"
+$env:JARVIS_WIKIPEDIA_API_URL = "http://127.0.0.1:11540/wiki"
+$env:JARVIS_CONTACT = "e2e@example.invalid"
 # Workspace projects created by the tests go to a throwaway folder, never your data\workspaces.
 $env:JARVIS_WORKSPACE_ROOT = Join-Path $env:TEMP "jarvis-e2e-workspaces"
 if (Test-Path $env:JARVIS_WORKSPACE_ROOT) { Remove-Item -Recurse -Force $env:JARVIS_WORKSPACE_ROOT }
@@ -77,6 +85,8 @@ try {
     $started += $githubProc
     $swiggyProc = Start-Process -FilePath $py -ArgumentList "tests\fake_swiggy.py", "11530" -WorkingDirectory $api -PassThru -WindowStyle Hidden
     $started += $swiggyProc
+    $boardsProc = Start-Process -FilePath $py -ArgumentList "tests\fake_boards.py", "11540" -WorkingDirectory $api -PassThru -WindowStyle Hidden
+    $started += $boardsProc
     # API logs go to the temp folder (not the repo) so failures can be diagnosed after the run.
     $apiLog = Join-Path $env:TEMP "jarvis-e2e-api.log"
     $apiProc = Start-Process -FilePath $py -ArgumentList "-m", "jarvis" -WorkingDirectory $api -PassThru -WindowStyle Hidden `
@@ -93,7 +103,7 @@ try {
     }
 
     $deadline = (Get-Date).AddSeconds(60)
-    while (-not ((Test-Port 8040) -and (Test-Port 3040) -and (Test-Port 11500) -and (Test-Port 11510) -and (Test-Port 11520) -and (Test-Port 11530))) {
+    while (-not ((Test-Port 8040) -and (Test-Port 3040) -and (Test-Port 11500) -and (Test-Port 11510) -and (Test-Port 11520) -and (Test-Port 11530) -and (Test-Port 11540))) {
         if ((Get-Date) -gt $deadline) { throw "API or web app did not start within 60 seconds." }
         Start-Sleep -Milliseconds 500
     }
@@ -115,7 +125,8 @@ finally {
     foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL", "JARVIS_VOICE_FAKE", "JARVIS_EMBED_FAKE",
         "JARVIS_GOOGLE_CLIENT_ID", "JARVIS_GOOGLE_CLIENT_SECRET", "JARVIS_GOOGLE_AUTH_URL", "JARVIS_GOOGLE_TOKEN_URL",
         "JARVIS_GOOGLE_REVOKE_URL", "JARVIS_GMAIL_API_URL", "JARVIS_GITHUB_APP_ID", "JARVIS_GITHUB_PRIVATE_KEY_PATH",
-        "JARVIS_GITHUB_API_URL", "JARVIS_SWIGGY_MCP_URL", "JARVIS_SWIGGY_REDIRECT_URI") {
+        "JARVIS_GITHUB_API_URL", "JARVIS_SWIGGY_MCP_URL", "JARVIS_SWIGGY_REDIRECT_URI", "JARVIS_GREENHOUSE_API_URL",
+        "JARVIS_LEVER_API_URL", "JARVIS_ASHBY_API_URL", "JARVIS_WIKIPEDIA_API_URL", "JARVIS_CONTACT") {
         Remove-Item "Env:$v" -ErrorAction SilentlyContinue
     }
 }

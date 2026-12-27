@@ -674,7 +674,8 @@ TOOLS: dict[str, Tool] = {
             "submit_job_application",
             "Submit a job application.",
             4,
-            "Career tools arrive in Phase 15; applications always need your approval.",
+            "JARVIS never submits applications: no authorised API lets a person apply on a company's board. "
+            "It prepares the application and asks your approval; you apply on the official page.",
             {"job_url": _TEXT},
         ),
     )
@@ -766,3 +767,10 @@ from jarvis.modules.commerce.tools import commerce_tools  # noqa: E402
 for _tool in commerce_tools():
     TOOLS[_tool.name] = _tool
 COMMERCE_TOOLS = frozenset(t for t in TOOLS if t.startswith("commerce_"))
+
+# ---- Career (Phase 15, ADR 0016). Read-only career tools are also offered in chat.
+from jarvis.modules.career.tools import career_tools  # noqa: E402
+
+for _tool in career_tools():
+    TOOLS[_tool.name] = _tool
+CAREER_TOOLS = frozenset(t for t in TOOLS if t.startswith("career_"))

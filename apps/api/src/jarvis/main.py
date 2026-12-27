@@ -21,6 +21,9 @@ from jarvis.modules.activity.router import router as activity_router
 from jarvis.modules.agents.orchestrator import deps_from_state, sweeper
 from jarvis.modules.agents.router import router as agents_router
 from jarvis.modules.auth.router import router as auth_router
+from jarvis.modules.career import service as career
+from jarvis.modules.career.boards import close_pool as close_boards_http
+from jarvis.modules.career.router import router as career_router
 from jarvis.modules.commerce import service as commerce
 from jarvis.modules.commerce.mcp import close_pool as close_swiggy_http
 from jarvis.modules.commerce.router import router as commerce_router
@@ -79,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         mail.configure(settings)
         github.configure(settings)  # ADR 0013: agent tools use the app's settings
         commerce.configure(settings)  # ADR 0015
+        career.configure(settings)  # ADR 0016
         app.state.mail_sweeper = asyncio.create_task(
             mail.follow_up_sweeper(app.state.db, settings.mail_sweep_seconds)
         )
@@ -106,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await app.state.voice.stop()
             await close_github_http()
             await close_swiggy_http()
+            await close_boards_http()
             await app.state.redis.aclose()
             await app.state.db.dispose()
             log.info("shutdown")
@@ -149,6 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(github_router)
     v1.include_router(finance_router)
     v1.include_router(commerce_router)
+    v1.include_router(career_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

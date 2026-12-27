@@ -2,6 +2,24 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.15.0] — 2026-12-27
+
+### Added — Phase 15 (Career)
+- Career assistant. Investigation in ADR 0016: LinkedIn's self-serve API gives only sign-in (name, email, photo) and its job and profile APIs are partner-only, so LinkedIn stays **blocked**; the authorised path for your own profile is LinkedIn's data export.
+- LinkedIn data-export import (ZIP or CSV): only Profile, Positions, Education, Skills and Certifications are read; connections and messages are never opened. Profile editor and preferences (roles, locations, work modes, lowest stipend, internships only) with suggestions.
+- Discovery from the public job boards of companies you follow: Greenhouse, Lever and Ashby (no key), by careers link or board name; every role keeps its verified source and time; roles that disappear are closed; a notification for new roles. Manual roles are marked not verified.
+- Job-description analysis by rules: stipend (₹, k, lakh, LPA; monthly), unpaid, work mode, duration, eligibility sentences, degrees, graduation years, years of experience, deadline, skills. Fields not stated are null ("not given").
+- Eligibility check (meets / check / may not meet, with reasons), explained match score (skills 60, eligibility 20, preferences 20), ranking with paid internships first.
+- Company research: open roles on your boards plus Wikipedia's summary when you set the optional `JARVIS_CONTACT` (Wikimedia asks automated clients for contact details).
+- Tailored resume, cover letter, recruiter message and interview preparation built only from your profile with `[CONFIRM: …]` gaps; a claims check refuses agent documents that name skills or experience the profile does not support.
+- Application tracking DISCOVER → RESEARCH → MATCH → PREPARE → REVIEW → APPROVE → SUBMIT → TRACK with history, next action and outcome; approve, submit and outcome are the owner's.
+- Career Agent (limited) with 12 tools: L1 profile, opportunities, opportunity, analyse JD, research company, applications (also in chat); L2 track, update stage (up to review), add opportunity, generate and save documents; L3 request approval. JARVIS never submits applications or contacts recruiters.
+- Web: **Career** page (opportunities, applications, profile, job boards, JD analysis, erase); Integrations list company job boards as built and the LinkedIn API as blocked.
+- Tests: `tests/fake_boards.py` (public board shapes, invented companies), `tests/test_career.py`, a live check against three real public boards, and a browser test.
+
+### Changed
+- The blocked `submit_job_application` tool now explains that JARVIS never submits applications.
+
 ## [0.14.0] — 2026-12-27
 
 ### Added — Phase 14 (Commerce)

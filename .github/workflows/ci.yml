@@ -143,6 +143,12 @@ jobs:
       # Shopping (Phase 14): test-only stand-in for Swiggy's MCP servers, see apps/api/tests/fake_swiggy.py
       JARVIS_SWIGGY_MCP_URL: http://127.0.0.1:11530
       JARVIS_SWIGGY_REDIRECT_URI: http://127.0.0.1:3040/api/v1/commerce/oauth/callback
+      # Career (Phase 15): test-only stand-in for public job boards and Wikipedia, see apps/api/tests/fake_boards.py
+      JARVIS_GREENHOUSE_API_URL: http://127.0.0.1:11540/greenhouse
+      JARVIS_LEVER_API_URL: http://127.0.0.1:11540/lever
+      JARVIS_ASHBY_API_URL: http://127.0.0.1:11540/ashby
+      JARVIS_WIKIPEDIA_API_URL: http://127.0.0.1:11540/wiki
+      JARVIS_CONTACT: e2e@example.invalid
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -167,6 +173,7 @@ jobs:
           nohup python tests/fake_gmail.py 11510 > fake-google.log 2>&1 &
           nohup python tests/fake_github.py 11520 /tmp/jarvis-e2e-github-app.pem > fake-github.log 2>&1 &
           nohup python tests/fake_swiggy.py 11530 > fake-swiggy.log 2>&1 &
+          nohup python tests/fake_boards.py 11540 > fake-boards.log 2>&1 &
           nohup python -m jarvis > api.log 2>&1 &
       - name: Build and start web
         working-directory: apps/web

@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.14.0"
+__version__ = "0.15.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -155,6 +155,20 @@ class Settings(BaseSettings):
     # Test only: point at tests/fake_swiggy.py.
     swiggy_mcp_url: str = Field(default="https://mcp.swiggy.com", alias="JARVIS_SWIGGY_MCP_URL")
 
+    # ---- Career (Phase 15, ADR 0016): public job-board APIs and Wikipedia; no keys. ----
+    # Test only: point at tests/fake_boards.py.
+    greenhouse_api_url: str = Field(
+        default="https://boards-api.greenhouse.io/v1", alias="JARVIS_GREENHOUSE_API_URL"
+    )
+    lever_api_url: str = Field(default="https://api.lever.co/v0", alias="JARVIS_LEVER_API_URL")
+    ashby_api_url: str = Field(default="https://api.ashbyhq.com/posting-api", alias="JARVIS_ASHBY_API_URL")
+    # Wikimedia asks automated clients to say who they are (a contact in the User-Agent). Optional: your email
+    # or a URL. Without it, company research skips Wikipedia summaries. Never sent anywhere else.
+    contact: str | None = Field(default=None, max_length=200, alias="JARVIS_CONTACT")
+    wikipedia_api_url: str = Field(
+        default="https://en.wikipedia.org/api/rest_v1", alias="JARVIS_WIKIPEDIA_API_URL"
+    )
+
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
     # crashed or was killed) is picked up again by the sweeper.
@@ -231,6 +245,18 @@ class Settings(BaseSettings):
             raise ValueError("The GitHub API URL can only be changed in automated tests (JARVIS_ENV=test)")
         if self.env is not Environment.TEST and self.swiggy_mcp_url != "https://mcp.swiggy.com":
             raise ValueError("The Swiggy MCP URL can only be changed in automated tests (JARVIS_ENV=test)")
+        career_defaults = {
+            "greenhouse_api_url": "https://boards-api.greenhouse.io/v1",
+            "lever_api_url": "https://api.lever.co/v0",
+            "ashby_api_url": "https://api.ashbyhq.com/posting-api",
+            "wikipedia_api_url": "https://en.wikipedia.org/api/rest_v1",
+        }
+        if self.env is not Environment.TEST and any(
+            getattr(self, k) != v for k, v in career_defaults.items()
+        ):
+            raise ValueError(
+                "Job-board and Wikipedia URLs can only be changed in automated tests (JARVIS_ENV=test)"
+            )
         if self.embed_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_EMBED_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.env is Environment.PRODUCTION:

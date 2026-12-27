@@ -3,6 +3,7 @@ import {
   Bell,
   Bot,
   Brain,
+  Briefcase,
   FolderGit2,
   GitPullRequest,
   Hammer,
@@ -30,6 +31,7 @@ export const NAV_PRIMARY: NavItem[] = [
   { href: "/github", label: "GitHub", icon: GitPullRequest, description: "Repositories, pull request reviews, issues and branches", keywords: "github repo pull request review issue branch merge commit" },
   { href: "/finance", label: "Finance", icon: IndianRupee, description: "Spending, budgets, subscriptions and savings goals from your statements", keywords: "money budget spending expenses statement upi bank subscriptions savings" },
   { href: "/shopping", label: "Shopping", icon: ShoppingCart, description: "Swiggy Instamart and Food: search, compare, lists, cart and orders", keywords: "swiggy instamart grocery food order cart compare price list blinkit" },
+  { href: "/career", label: "Career", icon: Briefcase, description: "Internships and jobs from company boards, resumes, applications and interview prep", keywords: "career job internship resume cv cover letter linkedin application interview stipend" },
   { href: "/memory", label: "Memory", icon: Brain, description: "What JARVIS remembers", keywords: "facts knowledge" },
   { href: "/integrations", label: "Integrations", icon: PlugZap, description: "Connected services", keywords: "gmail github calendar" },
 ];
