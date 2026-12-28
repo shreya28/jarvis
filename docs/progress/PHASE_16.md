@@ -78,6 +78,7 @@ confirmation → automation on and off), axe on each view.
 | Playwright full suite (desktop + mobile) | 105 | 89 | 8 | 8 skipped (desktop-only flows). All 52 desktop tests passed, including both new specs. The 8 failures were mobile memory, voice and workspace tests that hit 500/503 at sign-in while Postgres crashed and restarted (its log: server processes exited, recovery mode) |
 | Playwright mobile rerun (memory, voice, workspace) | 12 | 11 | 0 | 1 skipped (desktop-only) |
 | `next build` · tsc · eslint · ruff · ruff format · mypy strict (147 files) | clean | | | |
+| CI run 52246762677 | 5 jobs | 5 | 0 | API (lint, types, full non-live suite, audit), web, desktop shell, secret scan, E2E |
 
 ## Errors found and fixed
 

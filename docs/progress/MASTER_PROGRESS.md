@@ -48,6 +48,7 @@ _Last updated: 2026-12-28_
 | ↳ the failures | | | | mobile memory/voice/workspace tests during a Postgres crash and restart (500/503 at sign-in); rerun: 11 passed, 1 skipped. All 52 desktop tests passed |
 | Web build · tsc · eslint | 1 | 1 | 0 | 0 |
 | ruff · ruff format · mypy strict | 147 files | clean | 0 | 0 |
+| CI (GitHub Actions run 52246762677) | 5 jobs | 5 | 0 | 0 (includes the full API suite and full E2E in one run each) |
 
 ## Known defects
 
