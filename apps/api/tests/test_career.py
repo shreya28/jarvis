@@ -230,7 +230,7 @@ def test_url_override_is_for_tests_only(settings: Settings) -> None:
     data = {
         k: (v.get_secret_value() if isinstance(v, SecretStr) else v) for k, v in data.items() if v is not None
     }
-    with pytest.raises(ValueError, match="Job-board and Wikipedia URLs can only be changed"):
+    with pytest.raises(ValueError, match="Job-board, research and Wikipedia URLs can only be changed"):
         Settings.model_validate(data)
 
 

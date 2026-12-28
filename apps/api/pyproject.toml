@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-api"
-version = "0.15.0"
+version = "0.16.0"
 description = "JARVIS core API: modular monolith for the personal AI operating system."
 requires-python = ">=3.11"
 dependencies = [
@@ -28,6 +28,10 @@ dependencies = [
   "mss>=10",
   # Finance statement import (Phase 13): text extraction from PDF statements. Pure Python.
   "pypdf>=7.4,<8",
+  # Documents (Phase 16, ADR 0017): Word and Excel files. PowerPoint is written directly (python-pptx needs
+  # Pillow, which has an unfixed advisory) and PDF is printed with the Playwright Chromium above.
+  "python-docx>=1.2,<2",
+  "openpyxl>=3.1.5,<4",
   "uiautomation>=2.0.29; sys_platform == 'win32'",
 ]
 
@@ -81,7 +85,7 @@ disallow_untyped_decorators = false
 [[tool.mypy.overrides]]
 # Voice engines ship without type information.
 module = ["faster_whisper.*", "piper_tts.*", "openwakeword.*", "numpy.*", "pgvector", "pgvector.*",
-  "uiautomation", "uiautomation.*", "mss", "mss.*"]
+  "uiautomation", "uiautomation.*", "mss", "mss.*", "openpyxl", "openpyxl.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -22,8 +22,10 @@ JARVIS is a personal AI operating system: a local-first core that will understan
 - **Voice**: push-to-talk (hold or click the mic), local speech-to-text (faster-whisper), spoken replies (Piper) you can interrupt, optional wake word (openWakeWord), microphone choice, and a red “Mic on” indicator with one-click mute whenever the microphone is open.
 - **Web** (Next.js 16, React 19, Tailwind 4): setup, sign-in, command centre with the animated JARVIS visualiser, activity history, notifications, settings (synced to the server), session management, Ctrl+K command palette; dark and light themes; WCAG AA checked with axe; works from 375 px phones to 1920 px screens.
 - **Career**: discovery from the public job boards (Greenhouse, Lever, Ashby) of companies you follow, each role marked with its verified source; your profile from the LinkedIn data export (only Profile, Positions, Education, Skills and Certifications are read) or typed in; rule-based job-description analysis (stipend, work mode, duration, eligibility, skills, deadline; “not given” when silent); eligibility check and an explained match score; ranking with paid internships first; company research from your boards and Wikipedia (when you set `JARVIS_CONTACT`); resume, cover letter, recruiter message and interview prep built only from your profile with `[CONFIRM: …]` gaps and a check that refuses invented skills or experience; application tracking DISCOVER → … → TRACK where approving, submitting and outcomes are yours. The Career Agent prepares and asks for your approval; it never submits or sends. LinkedIn API: blocked (partner-only).
+- **Research and documents**: paper search on OpenAlex and arXiv (and Crossref by DOI), web search with your own Brave key or Wikipedia, each result marked with the service that returned it; projects with sources, full text read carefully (robots.txt respected, private addresses refused) or from your own files; findings saved only when the quote is word for word in the source; comparisons, research gaps and APA / IEEE / BibTeX bibliographies built from stored fields; summaries, literature reviews, gap analyses and reports labelled "AI interpretation" with their citations and quotes checked against the sources (or written from verified material only when no model is set up); documents written and exported as Word, PDF, Excel, PowerPoint, HTML or Markdown; analysis of PDF, DOCX, XLSX, PPTX and Markdown files.
+- **Productivity**: Google Calendar with its own consent (calendar events only; guests are emailed only if you choose), tasks with priorities and due dates, reminders that repeat, deadlines from tasks, reminders, mail and career, tasks suggested from your email, a schedule that fits your tasks around your calendar (you apply it), daily briefing and weekly summary counted from your data, and background automations that stay off until you turn them on and only ever create JARVIS notifications.
 - **Shopping**: Swiggy Instamart and Swiggy Food through Swiggy's official MCP servers (Swiggy Builders Club), signed in with OAuth on Swiggy's own page; JARVIS keeps only a sealed token, the chosen address's id and label, your lists and the orders placed through it. Live search with a comparison (lowest price, best value by unit price, best rated, biggest discount, each with its reason); fields Swiggy does not give stay "not given". Shopping lists with picked products, cart preparation, checkout bound to the exact cart you confirmed (typed PLACE ORDER), payment status for orders that need payment in your own app, Swiggy order history and tracking, suggestions from your own buying pattern and Swiggy's go-to items. The Commerce Agent searches and compares on its own, fills the cart only after your approval and places an order only with a typed code. Blinkit: blocked (no official API; JARVIS does not scrape).
-- **Tests**: 397 backend tests (+8 live) (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), the workspace (merges, command runner isolation, sandboxed preview, agents writing and testing code), computer use against real Chromium and Windows UI Automation, Gmail against a local stand-in for Google, GitHub against a local stand-in for the GitHub API, finance on synthetic bank statements, shopping against a local stand-in for Swiggy's MCP servers, career against a local stand-in for public job boards, and live checks of three real public job boards, of the local model, voice engines and backup restore), 109 frontend unit tests, desktop-shell security tests, 97 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
+- **Tests**: 434 backend tests (+14 live) (unit + integration against real Postgres/Redis, migration cycle/drift, a memory recall benchmark, fault injection (database/Redis cut, API killed mid-task), the workspace (merges, command runner isolation, sandboxed preview, agents writing and testing code), computer use against real Chromium and Windows UI Automation, Gmail against a local stand-in for Google, GitHub against a local stand-in for the GitHub API, finance on synthetic bank statements, shopping against a local stand-in for Swiggy's MCP servers, career against a local stand-in for public job boards, research against a local stand-in for OpenAlex, Crossref, arXiv, Brave and Wikipedia, Google Calendar against the Google stand-in, and live checks of three real public job boards, of OpenAlex and Crossref, of the local model, voice engines and backup restore), 120 frontend unit tests, desktop-shell security tests, 105 end-to-end browser tests (Playwright + axe, desktop and mobile, with scripted test-only model and voice engines), production build, CI on GitHub Actions.
 
 Run the browser tests with `scripts\e2e.ps1` (it uses the separate test database; stop the dev API first).
 
@@ -283,6 +285,58 @@ Things to know:
 - Stipends and other fields are read from the posting by rules; check them on the official page before you apply.
 - **Disconnect** signs JARVIS out of Swiggy and deletes the token; **Erase shopping data…** deletes lists, saved
   orders and the connection.
+
+## Using research and documents
+
+Open **Research**.
+
+1. **New project**: a title and your research question.
+2. **Search**: papers (OpenAlex and arXiv) or the web. Each result shows authors, year, venue, the service that
+   returned it, open access and citation count where given. **Add source** puts it in the project.
+3. In the project: **Read full text** fetches an open-access PDF or page; you can also add a source by DOI, by link
+   or from a file (PDF, DOCX, XLSX, PPTX, Markdown, text or HTML, up to 20 MB; only the text is kept).
+4. **Verified findings**: paste an exact quote; it is saved only if it is word for word in the source.
+5. **Compare sources**, **Find gaps** and **Bibliography** (APA, IEEE, BibTeX) use stored fields only.
+6. **Generate** a summary, literature review, gap analysis or report. With a model it is labelled *AI
+   interpretation*, citations to missing sources are removed and quotes not found in their source are marked.
+   Without a model JARVIS writes an extract of verified material.
+7. **Documents**: open any report or write your own, edit it, and export it as Markdown, Word, PDF, Excel,
+   PowerPoint or HTML. **Analyse a file** gives counts, sections and references without keeping the file.
+
+Things to know:
+
+- Paper search needs no key. OpenAlex without a key shares a small daily budget; if searches fail, get your own
+  free key at openalex.org and set `JARVIS_OPENALEX_API_KEY`. arXiv may ask JARVIS to slow down; try again later.
+- General web search needs your own Brave Search API key (`JARVIS_BRAVE_API_KEY`). Without it JARVIS searches
+  Wikipedia, which refuses tools that do not say who they are: set `JARVIS_CONTACT` (your email or a web page).
+- PDF export uses Chromium: `.venv\Scripts\python -m playwright install chromium` (already done if you use computer
+  use).
+- Text from pages and files is treated as data; it never instructs an agent. Agents can read only links that came
+  from a search or a saved source; any other link needs your approval.
+
+## Using productivity
+
+Open **Productivity**: briefing, tasks, schedule, calendar, deadlines, reminders and automations on one page.
+
+**Google Calendar (optional)** uses the same Google OAuth client as Gmail, with its own consent:
+
+1. In Google Cloud Console, open the project of your Gmail OAuth client and enable the **Google Calendar API**.
+2. On that OAuth client add the redirect URI
+   `http://127.0.0.1:3040/api/v1/productivity/calendar/oauth/callback`.
+3. Restart JARVIS and press **Connect Google Calendar**. JARVIS asks only for calendar events (not settings or
+   sharing). **Disconnect** revokes the access at Google.
+
+Things to know:
+
+- Events you add are added **without emailing guests** unless you tick "Email the guests an invitation". An agent
+  needs your approval to add an event with guests, change an event or delete one.
+- **Plan my tasks** proposes times in your working hours around calendar events; nothing changes until you press
+  **Apply**, which can also add the blocks to your calendar.
+- Tasks from email come from Gmail messages JARVIS has synced that mention a deadline or need a reply; nothing is
+  added until you press **Add**.
+- **Automations** (daily briefing, weekly summary, deadline alerts) are off until you turn them on. They create JARVIS
+  notifications only; nothing recurring is sent anywhere. Reminders arrive as notifications while JARVIS runs.
+- Briefings and summaries are counted from your data, not written by a model.
 
 ## Reliability and tracing
 

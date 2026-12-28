@@ -43,6 +43,11 @@ from jarvis.modules.mail.router import router as mail_router
 from jarvis.modules.memory.embeddings import make_embedder
 from jarvis.modules.memory.router import router as memory_router
 from jarvis.modules.notifications.router import router as notifications_router
+from jarvis.modules.productivity import service as productivity
+from jarvis.modules.productivity.router import router as productivity_router
+from jarvis.modules.research import service as research
+from jarvis.modules.research.router import router as research_router
+from jarvis.modules.research.sources import close_pool as close_research_http
 from jarvis.modules.settings.router import router as settings_router
 from jarvis.modules.system.router import router as system_router
 from jarvis.modules.voice.engines import VoiceService
@@ -83,8 +88,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         github.configure(settings)  # ADR 0013: agent tools use the app's settings
         commerce.configure(settings)  # ADR 0015
         career.configure(settings)  # ADR 0016
+        research.configure(settings)  # ADR 0017
+        productivity.configure(settings)  # ADR 0017
         app.state.mail_sweeper = asyncio.create_task(
             mail.follow_up_sweeper(app.state.db, settings.mail_sweep_seconds)
+        )
+        # Reminders and the automations the owner turned on (all off by default) become notifications.
+        app.state.productivity_sweeper = asyncio.create_task(
+            productivity.sweeper(app.state.db, settings.productivity_sweep_seconds)
         )
         workspace_events.hub().start(settings.redis_url.get_secret_value())
         log.info("startup", version=__version__, env=settings.env.value)
@@ -97,6 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.forge_sweeper,
                 app.state.computer_sweeper,
                 app.state.mail_sweeper,
+                app.state.productivity_sweeper,
             ):
                 sweep.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -111,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await close_github_http()
             await close_swiggy_http()
             await close_boards_http()
+            await close_research_http()
             await app.state.redis.aclose()
             await app.state.db.dispose()
             log.info("shutdown")
@@ -155,6 +168,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(finance_router)
     v1.include_router(commerce_router)
     v1.include_router(career_router)
+    v1.include_router(research_router)
+    v1.include_router(productivity_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

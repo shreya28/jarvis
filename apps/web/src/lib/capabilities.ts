@@ -23,7 +23,9 @@ export const CAPABILITIES: Capability[] = [
   { name: "Finance", phase: 13, status: "live", note: "imports CSV and text-PDF statements you download; no bank connection; payments are prepared, never made" },
   { name: "Shopping (Swiggy)", phase: 14, status: "ready", note: "tested against a simulated Swiggy MCP server; live once you sign in with Swiggy; Blinkit blocked" },
   { name: "Career", phase: 15, status: "live", note: "reads public company job boards (Greenhouse, Lever, Ashby) and your LinkedIn data export; never applies or contacts anyone; LinkedIn API blocked" },
-  { name: "Calendar & documents", phase: 16, status: "planned" },
+  { name: "Research & documents", phase: 16, status: "live", note: "papers from OpenAlex, Crossref and arXiv (no key needed), web search with your Brave key or Wikipedia; PDF, DOCX, XLSX, PPTX and Markdown in and out" },
+  { name: "Tasks, reminders & briefings", phase: 16, status: "live", note: "daily briefings, weekly summaries and deadline alerts run only when you turn them on" },
+  { name: "Google Calendar", phase: 16, status: "ready", note: "tested against a simulated Google Calendar; needs the calendar redirect URI on your Google OAuth client and your consent" },
 ];
 
 export type Integration = {
@@ -44,7 +46,9 @@ export const INTEGRATIONS: Integration[] = [
   { id: "openrouter", name: "OpenRouter", description: "Access to many hosted models.", phase: 3, status: "provider", requires: "Your OpenRouter API key" },
   { id: "xai", name: "xAI Grok", description: "Cloud language model.", phase: 3, status: "provider", requires: "Your xAI API key" },
   { id: "gmail", name: "Gmail", description: "Read, triage and draft email. Sending always needs your approval.", phase: 11, status: "built", href: "/mail", requires: "Your own Google OAuth client and consent" },
-  { id: "calendar", name: "Google Calendar", description: "Schedule awareness and event drafts.", phase: 16, status: "planned", requires: "Google OAuth consent" },
+  { id: "calendar", name: "Google Calendar", description: "Events on your primary calendar for briefings and scheduling. Guests are emailed only when you choose.", phase: 16, status: "built", href: "/productivity", requires: "Your Google OAuth client (the Gmail one) and calendar consent" },
+  { id: "papers", name: "OpenAlex, Crossref & arXiv", description: "Academic paper search with the source of every record. Free and keyless; an OpenAlex key raises the daily budget.", phase: 16, status: "built", href: "/research", requires: "Nothing (optional: your free OpenAlex key)" },
+  { id: "brave", name: "Brave Search", description: "General web search for research. Without a key JARVIS searches Wikipedia instead (set JARVIS_CONTACT for that).", phase: 16, status: "built", href: "/research", requires: "Your Brave Search API key (optional)" },
   { id: "github", name: "GitHub", description: "Analyse repositories, review pull requests, manage issues and branches. Merging always needs your approval.", phase: 12, status: "built", href: "/github", requires: "Your own GitHub App, installed on the repositories you choose" },
   { id: "statements", name: "Bank statements (CSV/PDF)", description: "Import statements you download. JARVIS never stores banking passwords, PINs or OTPs.", phase: 13, status: "built", href: "/finance", requires: "Files you choose to import" },
   { id: "googlepay", name: "Google Pay", description: "No API for personal transaction history. UPI payments appear in your bank statement; Google Pay's own statement download is not yet verified with JARVIS.", phase: 13, status: "blocked", requires: "None available to individuals" },

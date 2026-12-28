@@ -1,9 +1,11 @@
 import {
   Activity,
   Bell,
+  BookOpenText,
   Bot,
   Brain,
   Briefcase,
+  CalendarCheck,
   FolderGit2,
   GitPullRequest,
   Hammer,
@@ -32,6 +34,8 @@ export const NAV_PRIMARY: NavItem[] = [
   { href: "/finance", label: "Finance", icon: IndianRupee, description: "Spending, budgets, subscriptions and savings goals from your statements", keywords: "money budget spending expenses statement upi bank subscriptions savings" },
   { href: "/shopping", label: "Shopping", icon: ShoppingCart, description: "Swiggy Instamart and Food: search, compare, lists, cart and orders", keywords: "swiggy instamart grocery food order cart compare price list blinkit" },
   { href: "/career", label: "Career", icon: Briefcase, description: "Internships and jobs from company boards, resumes, applications and interview prep", keywords: "career job internship resume cv cover letter linkedin application interview stipend" },
+  { href: "/research", label: "Research", icon: BookOpenText, description: "Papers and web sources, citations, literature reviews and reports", keywords: "research paper academic citation literature review report pdf docx xlsx pptx document" },
+  { href: "/productivity", label: "Productivity", icon: CalendarCheck, description: "Briefing, tasks, reminders, deadlines and Google Calendar", keywords: "calendar task todo reminder deadline briefing weekly schedule plan" },
   { href: "/memory", label: "Memory", icon: Brain, description: "What JARVIS remembers", keywords: "facts knowledge" },
   { href: "/integrations", label: "Integrations", icon: PlugZap, description: "Connected services", keywords: "gmail github calendar" },
 ];

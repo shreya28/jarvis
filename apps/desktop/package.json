@@ -1,6 +1,6 @@
 {
   "name": "jarvis-desktop",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "description": "JARVIS desktop shell: a secure Electron window around the JARVIS web app, with a tray and an emergency stop for computer use.",
   "main": "src/main.js",

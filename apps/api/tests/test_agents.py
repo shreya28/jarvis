@@ -139,6 +139,8 @@ async def test_registry_lists_fifteen_agents_honestly(client: httpx.AsyncClient)
     }
     assert agents["commerce"]["status"] == "limited"
     assert agents["memory"]["status"] == "live"
+    assert agents["research"]["status"] == agents["productivity"]["status"] == "live"
+    assert all(t["available"] for t in agents["research"]["tools"])
     assert all(t["available"] for t in agents["memory"]["tools"])
     assert (await client.get(A)).status_code == 401
 
@@ -273,6 +275,25 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         "career_analyze_jd",
         "career_research_company",
         "career_applications",
+        # Phase 16: read-only research and productivity tools (research_read_page stays L1 only for links
+        # from a search or a saved source; any other link is L3, which chat can never clear).
+        "research_search",
+        "research_projects",
+        "research_project",
+        "research_compare",
+        "research_gaps",
+        "research_bibliography",
+        "research_documents",
+        "research_read_document",
+        "research_read_page",
+        "tasks_list",
+        "tasks_email_suggestions",
+        "calendar_events",
+        "productivity_reminders",
+        "productivity_briefing",
+        "productivity_weekly",
+        "productivity_deadlines",
+        "productivity_propose_schedule",
     }
 
 
@@ -343,7 +364,8 @@ async def test_three_agents_parallel_handoff_and_review(
         assert (item.subject, item.source) == ("workout time", "agent")
     # Each agent was offered only its own tools.
     research_tools = {t["function"]["name"] for t in script.calls("research")[0]["tools"]}
-    assert research_tools == {"get_current_time", "search_memory", "find_procedure", "web_search"}
+    assert {"get_current_time", "search_memory", "research_search", "research_save_finding"} <= research_tools
+    assert "web_search" not in research_tools  # the Phase 4 placeholder was replaced by real research tools
 
     # QA reviewed every step; nobody reviewed their own work.
     assert run["review"]["qa"]["approved"] is True

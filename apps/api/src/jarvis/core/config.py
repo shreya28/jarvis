@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -169,6 +169,33 @@ class Settings(BaseSettings):
         default="https://en.wikipedia.org/api/rest_v1", alias="JARVIS_WIKIPEDIA_API_URL"
     )
 
+    # ---- Research (Phase 16, ADR 0017): OpenAlex, Crossref, arXiv and Wikipedia need no key. ----
+    # Optional keys the owner gets themselves: Brave Search for general web search, OpenAlex for its own
+    # budget.
+    brave_api_key: SecretStr = Field(default=SecretStr(""), alias="JARVIS_BRAVE_API_KEY")
+    openalex_api_key: SecretStr = Field(default=SecretStr(""), alias="JARVIS_OPENALEX_API_KEY")
+    # Test only: point at tests/fake_research.py. Loopback page fetching is also test only.
+    openalex_api_url: str = Field(default="https://api.openalex.org", alias="JARVIS_OPENALEX_API_URL")
+    crossref_api_url: str = Field(default="https://api.crossref.org", alias="JARVIS_CROSSREF_API_URL")
+    arxiv_api_url: str = Field(default="https://export.arxiv.org/api", alias="JARVIS_ARXIV_API_URL")
+    brave_api_url: str = Field(default="https://api.search.brave.com/res/v1", alias="JARVIS_BRAVE_API_URL")
+    wikipedia_search_url: str = Field(
+        default="https://en.wikipedia.org/w/api.php", alias="JARVIS_WIKIPEDIA_SEARCH_URL"
+    )
+    research_fetch_loopback: bool = Field(default=False, alias="JARVIS_RESEARCH_FETCH_LOOPBACK")
+
+    # ---- Productivity (Phase 16, ADR 0017): Google Calendar with the same Google OAuth client as Gmail. ----
+    google_calendar_redirect_uri: str = Field(
+        default="http://127.0.0.1:3040/api/v1/productivity/calendar/oauth/callback",
+        alias="JARVIS_GOOGLE_CALENDAR_REDIRECT_URI",
+    )
+    google_calendar_api_url: str = Field(
+        default="https://www.googleapis.com/calendar/v3", alias="JARVIS_GOOGLE_CALENDAR_API_URL"
+    )
+    productivity_sweep_seconds: float = Field(
+        default=30, ge=1, le=3600, alias="JARVIS_PRODUCTIVITY_SWEEP_SECONDS"
+    )
+
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker
     # crashed or was killed) is picked up again by the sweeper.
@@ -236,6 +263,7 @@ class Settings(BaseSettings):
             "google_token_url": "https://oauth2.googleapis.com/token",
             "google_revoke_url": "https://oauth2.googleapis.com/revoke",
             "gmail_api_url": "https://gmail.googleapis.com/gmail/v1",
+            "google_calendar_api_url": "https://www.googleapis.com/calendar/v3",
         }
         if self.env is not Environment.TEST and any(
             getattr(self, k) != v for k, v in google_defaults.items()
@@ -250,12 +278,22 @@ class Settings(BaseSettings):
             "lever_api_url": "https://api.lever.co/v0",
             "ashby_api_url": "https://api.ashbyhq.com/posting-api",
             "wikipedia_api_url": "https://en.wikipedia.org/api/rest_v1",
+            "openalex_api_url": "https://api.openalex.org",
+            "crossref_api_url": "https://api.crossref.org",
+            "arxiv_api_url": "https://export.arxiv.org/api",
+            "brave_api_url": "https://api.search.brave.com/res/v1",
+            "wikipedia_search_url": "https://en.wikipedia.org/w/api.php",
         }
         if self.env is not Environment.TEST and any(
             getattr(self, k) != v for k, v in career_defaults.items()
         ):
             raise ValueError(
-                "Job-board and Wikipedia URLs can only be changed in automated tests (JARVIS_ENV=test)"
+                "Job-board, research and Wikipedia URLs can only be changed in automated tests "
+                "(JARVIS_ENV=test)"
+            )
+        if self.research_fetch_loopback and self.env is not Environment.TEST:
+            raise ValueError(
+                "JARVIS_RESEARCH_FETCH_LOOPBACK is for automated tests only (needs JARVIS_ENV=test)"
             )
         if self.embed_fake and self.env is not Environment.TEST:
             raise ValueError("JARVIS_EMBED_FAKE is for automated tests only (needs JARVIS_ENV=test)")

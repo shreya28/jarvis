@@ -2,6 +2,24 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.16.0] — 2026-12-28
+
+### Added — Phase 16 (Research, documents and productivity)
+- Research system. Investigation in ADR 0017. Paper search on OpenAlex and arXiv (Crossref for DOIs), no key; web search with your own Brave key, otherwise Wikipedia's search (needs `JARVIS_CONTACT`). Every result keeps the service that returned it, its API URL and when it was read.
+- Careful page and PDF reading: http(s) only, private and local addresses refused at every redirect, robots.txt respected, size caps, no scripts run. Agents may read only links from a search or a saved source; other links need approval (L3).
+- Projects with sources (verification record), full text, files as sources, findings saved only when the quote is word for word in the source, comparison tables, research gaps (stated by the sources plus counted observations), and APA / IEEE / BibTeX bibliographies from stored fields only.
+- Summaries, literature reviews, gap analyses and reports: labelled "AI interpretation" with model and date; citations to missing sources are removed and listed; quotes not found in their source are marked. Without a model, written by rules from verified material only.
+- Documents: write, edit and export as Markdown, Word (DOCX), PDF, Excel (XLSX), PowerPoint (PPTX) and HTML; read and analyse PDF, DOCX, XLSX, PPTX, Markdown, text and HTML files (zip-bomb checks, no macros, formulas as saved values). New dependencies: python-docx, openpyxl. PPTX is written directly; PDF uses the Chromium already installed for computer use.
+- Productivity: Google Calendar with your Gmail OAuth client and its own consent (`calendar.events` only; guests emailed only when you choose), tasks, repeating reminders, deadlines from tasks, reminders, mail and career, tasks suggested from email, schedules placed around your calendar (applied only when you choose, optionally to the calendar), daily briefing and weekly summary counted from your data.
+- Background automations (daily briefing, weekly summary, deadline alerts): off until you turn each on; they only create JARVIS notifications. A sweeper every 30 s (`JARVIS_PRODUCTIVITY_SWEEP_SECONDS`) also delivers due reminders.
+- Agents: Research and Document agents live with 14 research tools; Productivity Agent live with 16 tools (events with guests, event changes and deletions, and deleting a task need approval). `create_reminder` takes a time and a repeat.
+- Web: **Research** (projects, search, documents, analyse a file, erase) and **Productivity** (briefing, tasks, schedule, calendar, deadlines, reminders, automations, erase) pages; capabilities and Integrations updated.
+- Tests: `tests/fake_research.py` (invented papers and a small website), Calendar added to `tests/fake_gmail.py`, `tests/test_research.py`, `tests/test_productivity.py`, an opt-in live check against the real research services, and two browser tests.
+
+### Changed
+- The `web_search` placeholder tool is removed; research tools replace it.
+- All-day calendar dates sent as `YYYY-MM-DD` are kept as dates (they were read as midnight times).
+
 ## [0.15.0] — 2026-12-27
 
 ### Added — Phase 15 (Career)

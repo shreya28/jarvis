@@ -149,6 +149,15 @@ jobs:
       JARVIS_ASHBY_API_URL: http://127.0.0.1:11540/ashby
       JARVIS_WIKIPEDIA_API_URL: http://127.0.0.1:11540/wiki
       JARVIS_CONTACT: e2e@example.invalid
+      # Research and productivity (Phase 16): test-only stand-in for the research services and a small website,
+      # see apps/api/tests/fake_research.py (invented papers); Google Calendar on the Google stand-in
+      JARVIS_OPENALEX_API_URL: http://127.0.0.1:11550/openalex
+      JARVIS_CROSSREF_API_URL: http://127.0.0.1:11550/crossref
+      JARVIS_ARXIV_API_URL: http://127.0.0.1:11550/arxiv
+      JARVIS_BRAVE_API_URL: http://127.0.0.1:11550/brave
+      JARVIS_WIKIPEDIA_SEARCH_URL: http://127.0.0.1:11550/wiki/w/api.php
+      JARVIS_RESEARCH_FETCH_LOOPBACK: "true"
+      JARVIS_GOOGLE_CALENDAR_API_URL: http://127.0.0.1:11510/calendar/v3
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -174,6 +183,7 @@ jobs:
           nohup python tests/fake_github.py 11520 /tmp/jarvis-e2e-github-app.pem > fake-github.log 2>&1 &
           nohup python tests/fake_swiggy.py 11530 > fake-swiggy.log 2>&1 &
           nohup python tests/fake_boards.py 11540 > fake-boards.log 2>&1 &
+          nohup python tests/fake_research.py 11550 > fake-research.log 2>&1 &
           nohup python -m jarvis > api.log 2>&1 &
       - name: Build and start web
         working-directory: apps/web

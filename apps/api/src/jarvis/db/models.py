@@ -14,6 +14,8 @@ from jarvis.modules.github import models as _github  # noqa: F401
 from jarvis.modules.mail import models as _mail  # noqa: F401
 from jarvis.modules.memory import models as _memory  # noqa: F401
 from jarvis.modules.notifications import models as _notifications  # noqa: F401
+from jarvis.modules.productivity import models as _productivity  # noqa: F401
+from jarvis.modules.research import models as _research  # noqa: F401
 from jarvis.modules.settings import models as _settings  # noqa: F401
 from jarvis.modules.workspace import models as _workspace  # noqa: F401
 

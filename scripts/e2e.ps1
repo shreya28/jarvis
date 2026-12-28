@@ -9,7 +9,8 @@
 #   3. Builds the web app if needed and starts it on 3040 (unless already running).
 #   4. Starts a scripted stand-in model server on 11500 a stand-in for Google/Gmail on 11510
 #      a stand-in for GitHub on 11520, a stand-in for Swiggy's MCP servers on 11530 and a stand-in for
-#      public job boards and Wikipedia on 11540
+#      public job boards and Wikipedia on 11540 and a stand-in for the research services (OpenAlex, Crossref,
+#      arXiv, Brave, Wikipedia search) and a small website on 11550
 #      (tests never use your real models, keys or Google account).
 #   5. Starts the API with JARVIS_ENV=test on 8040, runs Playwright, then stops what it started.
 # The owner password used by the tests is random per run and never written to disk.
@@ -66,6 +67,16 @@ $env:JARVIS_LEVER_API_URL = "http://127.0.0.1:11540/lever"
 $env:JARVIS_ASHBY_API_URL = "http://127.0.0.1:11540/ashby"
 $env:JARVIS_WIKIPEDIA_API_URL = "http://127.0.0.1:11540/wiki"
 $env:JARVIS_CONTACT = "e2e@example.invalid"
+# Research and productivity (Phase 16): a local stand-in for the paper and web search services and a small website
+# on 11550 with invented papers, and Google Calendar on the Google stand-in (11510). Loopback page fetching is
+# test-only (refused outside JARVIS_ENV=test); real research services and your calendar are never used.
+$env:JARVIS_OPENALEX_API_URL = "http://127.0.0.1:11550/openalex"
+$env:JARVIS_CROSSREF_API_URL = "http://127.0.0.1:11550/crossref"
+$env:JARVIS_ARXIV_API_URL = "http://127.0.0.1:11550/arxiv"
+$env:JARVIS_BRAVE_API_URL = "http://127.0.0.1:11550/brave"
+$env:JARVIS_WIKIPEDIA_SEARCH_URL = "http://127.0.0.1:11550/wiki/w/api.php"
+$env:JARVIS_RESEARCH_FETCH_LOOPBACK = "true"
+$env:JARVIS_GOOGLE_CALENDAR_API_URL = "http://127.0.0.1:11510/calendar/v3"
 # Workspace projects created by the tests go to a throwaway folder, never your data\workspaces.
 $env:JARVIS_WORKSPACE_ROOT = Join-Path $env:TEMP "jarvis-e2e-workspaces"
 if (Test-Path $env:JARVIS_WORKSPACE_ROOT) { Remove-Item -Recurse -Force $env:JARVIS_WORKSPACE_ROOT }
@@ -87,6 +98,8 @@ try {
     $started += $swiggyProc
     $boardsProc = Start-Process -FilePath $py -ArgumentList "tests\fake_boards.py", "11540" -WorkingDirectory $api -PassThru -WindowStyle Hidden
     $started += $boardsProc
+    $researchProc = Start-Process -FilePath $py -ArgumentList "tests\fake_research.py", "11550" -WorkingDirectory $api -PassThru -WindowStyle Hidden
+    $started += $researchProc
     # API logs go to the temp folder (not the repo) so failures can be diagnosed after the run.
     $apiLog = Join-Path $env:TEMP "jarvis-e2e-api.log"
     $apiProc = Start-Process -FilePath $py -ArgumentList "-m", "jarvis" -WorkingDirectory $api -PassThru -WindowStyle Hidden `
@@ -103,7 +116,7 @@ try {
     }
 
     $deadline = (Get-Date).AddSeconds(60)
-    while (-not ((Test-Port 8040) -and (Test-Port 3040) -and (Test-Port 11500) -and (Test-Port 11510) -and (Test-Port 11520) -and (Test-Port 11530) -and (Test-Port 11540))) {
+    while (-not ((Test-Port 8040) -and (Test-Port 3040) -and (Test-Port 11500) -and (Test-Port 11510) -and (Test-Port 11520) -and (Test-Port 11530) -and (Test-Port 11540) -and (Test-Port 11550))) {
         if ((Get-Date) -gt $deadline) { throw "API or web app did not start within 60 seconds." }
         Start-Sleep -Milliseconds 500
     }
@@ -126,7 +139,9 @@ finally {
         "JARVIS_GOOGLE_CLIENT_ID", "JARVIS_GOOGLE_CLIENT_SECRET", "JARVIS_GOOGLE_AUTH_URL", "JARVIS_GOOGLE_TOKEN_URL",
         "JARVIS_GOOGLE_REVOKE_URL", "JARVIS_GMAIL_API_URL", "JARVIS_GITHUB_APP_ID", "JARVIS_GITHUB_PRIVATE_KEY_PATH",
         "JARVIS_GITHUB_API_URL", "JARVIS_SWIGGY_MCP_URL", "JARVIS_SWIGGY_REDIRECT_URI", "JARVIS_GREENHOUSE_API_URL",
-        "JARVIS_LEVER_API_URL", "JARVIS_ASHBY_API_URL", "JARVIS_WIKIPEDIA_API_URL", "JARVIS_CONTACT") {
+        "JARVIS_LEVER_API_URL", "JARVIS_ASHBY_API_URL", "JARVIS_WIKIPEDIA_API_URL", "JARVIS_CONTACT",
+        "JARVIS_OPENALEX_API_URL", "JARVIS_CROSSREF_API_URL", "JARVIS_ARXIV_API_URL", "JARVIS_BRAVE_API_URL",
+        "JARVIS_WIKIPEDIA_SEARCH_URL", "JARVIS_RESEARCH_FETCH_LOOPBACK", "JARVIS_GOOGLE_CALENDAR_API_URL") {
         Remove-Item "Env:$v" -ErrorAction SilentlyContinue
     }
 }

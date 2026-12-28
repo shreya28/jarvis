@@ -237,6 +237,15 @@ class Handler(BaseHTTPRequestHandler):
                 result(
                     f"{agent.group(1)} Agent finished its part.", f"Notes from the {agent.group(1)} Agent."
                 )
+            elif system.startswith("You are a careful research assistant"):
+                # Research reports (Phase 16): one real citation, one to a source that does not exist (JARVIS
+                # must remove it) and one invented quote (JARVIS must flag it).
+                text = (
+                    "## Findings\n\nHarvesting lowered household water use [1]. A further study agrees [7]. "
+                    '"Every home saved two lakh litres" [1].'
+                )
+                send(chunk({"content": text}))
+                send(chunk({}, "stop"))
             elif system.startswith("You extract durable facts"):
                 # Memory extraction: "I live in X" becomes a fact; anything else teaches nothing.
                 found = re.search(r"\bi live in ([A-Za-z ]+)", user_text, re.IGNORECASE)

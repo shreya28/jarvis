@@ -1,4 +1,5 @@
-"""TEST ONLY: a local stand-in for Google's OAuth endpoints and the Gmail REST API v1 (ADR 0012).
+"""TEST ONLY: a local stand-in for Google's OAuth endpoints, the Gmail REST API v1 (ADR 0012) and the Google
+Calendar API v3 events on the primary calendar (ADR 0017).
 
 It implements the documented request and response shapes JARVIS uses (authorisation redirect, token
 exchange with PKCE, refresh, revoke, users.getProfile, messages.list/get, threads.get,
@@ -28,6 +29,7 @@ CLIENT_ID = "test-client.apps.example"
 CLIENT_SECRET = "test-client-secret"
 OWNER = "owner.mail@example.com"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose"
+CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events"
 
 
 def _b64(text: str) -> str:
@@ -127,19 +129,47 @@ def sample_inbox(now: datetime) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
+def sample_events(now: datetime) -> list[dict[str, Any]]:
+    """Invented calendar events relative to `now` (Calendar API event shape)."""
+    day = now.replace(hour=4, minute=30, second=0, microsecond=0)  # 10:00 in India
+
+    def timed(eid: str, summary: str, start: datetime, minutes: int, **extra: Any) -> dict[str, Any]:
+        end = start + timedelta(minutes=minutes)
+        return {
+            "id": eid, "status": "confirmed", "summary": summary, "htmlLink": f"https://calendar.example/{eid}",
+            "start": {"dateTime": start.isoformat().replace("+00:00", "Z")},
+            "end": {"dateTime": end.isoformat().replace("+00:00", "Z")}, **extra,
+        }  # fmt: skip
+
+    holiday = (now + timedelta(days=3)).date()
+    return [
+        timed("ev1", "Team stand-up", day, 30, attendees=[{"email": "asha@example.com"}]),
+        timed("ev2", "Project review", day + timedelta(days=1, hours=5), 60, location="Room 2"),
+        {
+            "id": "ev3", "status": "confirmed", "summary": "Office holiday",
+            "start": {"date": holiday.isoformat()},
+            "end": {"date": (holiday + timedelta(days=1)).isoformat()},
+        },
+    ]  # fmt: skip
+
+
 class FakeGoogle:
     def __init__(self) -> None:
         self.now = datetime.now(UTC)
+        self.events: dict[str, dict[str, Any]] = {e["id"]: e for e in sample_events(self.now)}
+        self.event_calls: list[dict[str, Any]] = []  # method, path, sendUpdates, body
+        self.access_scope: dict[str, str] = {}
         self.messages: dict[str, dict[str, Any]] = {m["id"]: m for m in sample_inbox(self.now)}
         self.codes: dict[str, dict[str, str]] = {}
         self.access: dict[str, datetime] = {}  # token -> expiry
         self.refresh_tokens: set[str] = set()
+        self.refresh_scope: dict[str, str] = {}
         self.revoked: list[str] = []
         self.drafts: dict[str, dict[str, Any]] = {}
         self.sent: list[dict[str, Any]] = []
         self.requests: list[str] = []
         self.deny = False  # the owner presses "Cancel" on Google's consent screen
-        self.grant_scope = SCOPE
+        self.grant_scope: str | None = None  # None: grant what was requested; a string overrides it
         self.give_refresh = True
         self.lock = threading.Lock()
         self.server: ThreadingHTTPServer | None = None
@@ -178,6 +208,9 @@ class FakeGoogle:
             def do_DELETE(self) -> None:
                 fake.handle(self, "DELETE")
 
+            def do_PATCH(self) -> None:
+                fake.handle(self, "PATCH")
+
         self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         return f"http://127.0.0.1:{self.server.server_address[1]}"
@@ -192,6 +225,7 @@ class FakeGoogle:
             "google_token_url": f"{base}/token",
             "google_revoke_url": f"{base}/revoke",
             "gmail_api_url": f"{base}/gmail/v1",
+            "google_calendar_api_url": f"{base}/calendar/v3",
         }
 
     def expire_access_tokens(self) -> None:
@@ -222,6 +256,14 @@ class FakeGoogle:
             if expiry is None or expiry < datetime.now(UTC):
                 return h._send(401, {"error": {"code": 401, "message": "Invalid Credentials"}})
             return self._gmail(h, method, url.path.removeprefix("/gmail/v1/users/me/"), q)
+        if url.path.startswith("/calendar/v3/calendars/primary"):
+            token = h.headers.get("Authorization", "").removeprefix("Bearer ")
+            expiry = self.access.get(token)
+            if expiry is None or expiry < datetime.now(UTC):
+                return h._send(401, {"error": {"code": 401, "message": "Invalid Credentials"}})
+            if CALENDAR_SCOPE not in self.access_scope.get(token, "").split():
+                return h._send(403, {"error": {"code": 403, "message": "Insufficient Permission"}})
+            return self._calendar(h, method, url.path.removeprefix("/calendar/v3/calendars/primary"), q)
         return h._send(404, {"error": "not found"})
 
     def _authorize(self, h: Any, q: dict[str, list[str]]) -> None:
@@ -233,12 +275,13 @@ class FakeGoogle:
                 302, None, {"Location": f"{redirect}?{urlencode({'state': state, 'error': 'access_denied'})}"}
             )
         code = secrets.token_urlsafe(12)
-        self.codes[code] = {"challenge": q["code_challenge"][0], "redirect": redirect}
+        self.codes[code] = {"challenge": q["code_challenge"][0], "redirect": redirect, "scope": q["scope"][0]}
         h._send(302, None, {"Location": f"{redirect}?{urlencode({'state': state, 'code': code})}"})
 
-    def _new_access(self) -> str:
+    def _new_access(self, scope: str = SCOPE) -> str:
         token = "ya29." + secrets.token_urlsafe(16)
         self.access[token] = datetime.now(UTC) + timedelta(hours=1)
+        self.access_scope[token] = scope
         return token
 
     def _token(self, h: Any, form: dict[str, str]) -> None:
@@ -257,15 +300,17 @@ class FakeGoogle:
                     or form.get("redirect_uri") != info["redirect"]
                 ):
                     return h._send(400, {"error": "invalid_grant"})
+                scope = self.grant_scope if self.grant_scope is not None else info["scope"]
                 body: dict[str, Any] = {
-                    "access_token": self._new_access(),
+                    "access_token": self._new_access(scope),
                     "expires_in": 3599,
-                    "scope": self.grant_scope,
+                    "scope": scope,
                     "token_type": "Bearer",
                 }
                 if self.give_refresh:
                     refresh = "1//" + secrets.token_urlsafe(24)
                     self.refresh_tokens.add(refresh)
+                    self.refresh_scope[refresh] = scope
                     body["refresh_token"] = refresh
                 return h._send(200, body)
             if form.get("grant_type") == "refresh_token":
@@ -274,12 +319,13 @@ class FakeGoogle:
                         400,
                         {"error": "invalid_grant", "error_description": "Token has been expired or revoked."},
                     )
+                scope = self.refresh_scope.get(form["refresh_token"], SCOPE)
                 return h._send(
                     200,
                     {
-                        "access_token": self._new_access(),
+                        "access_token": self._new_access(scope),
                         "expires_in": 3599,
-                        "scope": self.grant_scope,
+                        "scope": scope,
                         "token_type": "Bearer",
                     },
                 )
@@ -378,6 +424,55 @@ class FakeGoogle:
                 mid = "s" + secrets.token_hex(4)
                 self.sent.append({"id": mid, **draft, "parsed": self.parse(draft["raw"])})
                 return h._send(200, {"id": mid, "threadId": draft.get("threadId"), "labelIds": ["SENT"]})
+        h._send(404, {"error": {"code": 404}})
+
+    # --------------------------------------------------------------------------------- calendar
+    @staticmethod
+    def _instant(v: dict[str, Any]) -> datetime:
+        if v.get("dateTime"):
+            return datetime.fromisoformat(str(v["dateTime"]).replace("Z", "+00:00"))
+        return datetime.fromisoformat(str(v["date"])).replace(tzinfo=UTC)
+
+    def _calendar(self, h: Any, method: str, path: str, q: dict[str, list[str]]) -> None:
+        if path == "" and method == "GET":
+            return h._send(200, {"id": OWNER, "summary": OWNER, "timeZone": "Asia/Kolkata"})
+        send = q.get("sendUpdates", [""])[0]
+        if path == "/events" and method == "GET":
+            lo = datetime.fromisoformat(q["timeMin"][0].replace("Z", "+00:00"))
+            hi = datetime.fromisoformat(q["timeMax"][0].replace("Z", "+00:00"))
+            term = q.get("q", [""])[0].lower()
+            items = [
+                e for e in self.events.values()
+                if self._instant(e["end"]) > lo and self._instant(e["start"]) < hi
+                and (not term or term in e.get("summary", "").lower())
+            ]  # fmt: skip
+            items.sort(key=lambda e: self._instant(e["start"]))
+            return h._send(200, {"kind": "calendar#events", "timeZone": "Asia/Kolkata", "items": items})
+        if path == "/events" and method == "POST":
+            body = json.loads(h._body() or b"{}")
+            if "summary" not in body or "start" not in body or "end" not in body:
+                return h._send(400, {"error": {"code": 400, "message": "Missing fields"}})
+            eid = "jv" + secrets.token_hex(5)
+            event = {"id": eid, "status": "confirmed", "htmlLink": f"https://calendar.example/{eid}", **body}
+            self.events[eid] = event
+            self.event_calls.append({"method": "POST", "id": eid, "sendUpdates": send, "body": body})
+            return h._send(200, event)
+        if path.startswith("/events/"):
+            eid = path.removeprefix("/events/")
+            event = self.events.get(eid)
+            if event is None:
+                return h._send(404, {"error": {"code": 404, "message": "Not Found"}})
+            if method == "GET":
+                return h._send(200, event)
+            if method == "PATCH":
+                body = json.loads(h._body() or b"{}")
+                event.update(body)
+                self.event_calls.append({"method": "PATCH", "id": eid, "sendUpdates": send, "body": body})
+                return h._send(200, event)
+            if method == "DELETE":
+                self.events.pop(eid)
+                self.event_calls.append({"method": "DELETE", "id": eid, "sendUpdates": send})
+                return h._send(204, None)
         h._send(404, {"error": {"code": 404}})
 
     @staticmethod

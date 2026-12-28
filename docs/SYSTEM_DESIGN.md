@@ -375,6 +375,44 @@ See [ADR 0006](adr/0006-long-term-memory.md).
   set (it goes in the User-Agent, as Wikimedia asks).
 - **Local data (`career_*`):** profile, sources, opportunities, applications, documents; erase deletes all five.
 
-## 11. Integrations **(planned, Phase 16)**
+## 10i. Research and documents **(built, Phase 16 — see ADR 0017)** {#research}
+
+- **Sources (`research/sources.py`):** OpenAlex, Crossref (search and DOI), arXiv (Atom), Brave (owner's key) and
+  Wikipedia search (needs `JARVIS_CONTACT`). Fixed base URLs (changeable only with `JARVIS_ENV=test`), size caps,
+  one shared client per event loop. Each result keeps provider, API URL and retrieval time.
+- **Page reader:** http(s) only, host resolved and private/loopback/link-local refused before each request and at
+  each redirect (≤ 4), robots.txt (401/403 = disallow all, cached an hour), 6 MB cap, HTML reduced to text with no
+  scripts, PDFs read as text.
+- **Service:** projects, sources (verification record), findings (quote must occur in stored text; location
+  kept), comparison table, gaps (sentences sources state plus counted observations), bibliographies (`cite.py`:
+  APA, IEEE, BibTeX from stored fields), reports. Model reports: labelled AI interpretation with model and date;
+  `check_citations` removes numbers that point at no source and marks quotes not found in the cited source.
+- **Documents (`docs.py`):** Markdown subset → blocks → DOCX (python-docx), XLSX (openpyxl, formula-like text
+  stored as text), PPTX (OOXML written directly), PDF (Chromium on a worker thread with its own Proactor loop on
+  Windows; JavaScript off, offline, all routes aborted), HTML (escaped), Markdown. Readers for the same formats
+  with zip-bomb checks; nothing executed.
+- **Tools:** 14 (`research_*`), L1/L2; `research_read_page` rises to L3 for links not from a search or source.
+- **Local data (`research_*`):** projects, sources, findings, reports/documents; erase deletes all.
+
+## 10j. Productivity and Google Calendar **(built, Phase 16 — see ADR 0017)** {#productivity}
+
+- **Calendar (`productivity/gcal.py`):** owner's Google OAuth client, separate consent, `calendar.events` only,
+  own callback, sealed tokens with refresh, revoke on disconnect. Events on the primary calendar;
+  `sendUpdates=none` unless the owner asks to notify guests. Date-only values are all-day events.
+- **Tasks, reminders, deadlines:** tasks (priority, due, estimate, project, source owner/agent/email, scheduled
+  block, calendar event); reminders (once/daily/weekdays/weekly in the owner's time zone); deadlines merge tasks,
+  reminders, mail deadlines and career deadlines.
+- **Email-derived tasks:** synced Gmail messages from the last 21 days with a future deadline or needing a reply,
+  not already a task; added by the owner or the L2 tool.
+- **Scheduling:** free time = working hours on working days minus calendar events and already scheduled tasks,
+  quarter-hour aligned; tasks by due date then priority (30 min assumed when no estimate); proposal is read-only;
+  apply stores the blocks and can add calendar events without guests.
+- **Briefing and weekly summary:** counted from tasks, reminders, mail, career and calendar.
+- **Automations:** per-owner preferences, all off by default; the sweeper (every
+  `JARVIS_PRODUCTIVITY_SWEEP_SECONDS`, first run after one interval) delivers due reminders and runs only the
+  automations the owner turned on, at most once per period; output is a JARVIS notification only.
+- **Tools:** 16 (`tasks_*`, `calendar_*`, `productivity_*`); L3 for guests, event changes or deletions, task deletion.
+
+## 11. Integrations **(Phases 11–16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Blinkit, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

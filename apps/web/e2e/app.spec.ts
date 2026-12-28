@@ -4,6 +4,8 @@ const PAGES = [
   { path: "/", heading: OWNER.name },
   { path: "/conversations", heading: "Conversations" },
   { path: "/agents", heading: "Agents" },
+  { path: "/research", heading: "Research" },
+  { path: "/productivity", heading: "Productivity" },
   { path: "/memory", heading: "Memory" },
   { path: "/integrations", heading: "Integrations" },
   { path: "/activity", heading: "Activity" },

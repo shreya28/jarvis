@@ -258,6 +258,29 @@ async def _create_reminder(ctx: ToolContext, args: dict[str, Any]) -> dict[str, 
         return {"error": "title is required"}
     if sensitive_reason(f"{title} {body}"):
         return {"error": "Refused: reminders may not contain passwords, PINs, OTPs or account numbers."}
+    at = _s(args, "at", 40)
+    if at:  # Phase 16 (ADR 0017): a reminder at a set time, delivered by the productivity sweeper
+        from datetime import datetime as _dt
+
+        from jarvis.core.errors import JarvisError
+        from jarvis.modules.productivity import service as productivity
+
+        try:
+            when = _dt.fromisoformat(at)
+        except ValueError:
+            return {"error": "at must be a date and time like 2027-01-04T07:00 (the owner's local time)."}
+        repeat = _s(args, "repeat", 10) or "none"
+        try:
+            out = await productivity.create_reminder(
+                ctx.session, ctx.user_id, title=title, remind_at=when, body=body, repeat=repeat, by=ctx.actor
+            )
+        except JarvisError as exc:
+            return {"error": exc.detail}
+        return {
+            "created": True,
+            **{k: out[k] for k in ("id", "title", "remind_at", "repeat")},
+            "note": "JARVIS will show it in notifications at that time (while JARVIS is running).",
+        }
     note = Notification(user_id=ctx.user_id, level="info", title=title, body=body or None, source="agents")
     ctx.session.add(note)
     await ctx.session.commit()
@@ -265,7 +288,7 @@ async def _create_reminder(ctx: ToolContext, args: dict[str, Any]) -> dict[str, 
         "created": True,
         "id": str(note.id),
         "title": title,
-        "note": "Shown in notifications now. JARVIS cannot schedule it for a later time yet.",
+        "note": "Shown in notifications now (no time was given).",
     }
 
 
@@ -559,16 +582,27 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             "create_reminder",
-            "Create a reminder for the owner. It appears in JARVIS notifications straight away; "
-            "reminders at a set time are not available yet, so never say it will appear later.",
+            "Create a reminder for the owner. With `at` (local date and time, ISO format) it appears in "
+            "JARVIS "
+            "notifications at that time, optionally repeating daily, on weekdays or weekly; without `at` it "
+            "appears straight away.",
             {
                 "type": "object",
-                "properties": {"title": _TEXT, "body": _TEXT},
+                "properties": {
+                    "title": _TEXT,
+                    "body": _TEXT,
+                    "at": {"type": "string", "description": "e.g. 2027-01-04T07:00, the owner's local time"},
+                    "repeat": {"type": "string", "enum": ["none", "daily", "weekdays", "weekly"]},
+                },
                 "required": ["title"],
             },
             2,
             _create_reminder,
-            summarize=lambda a: f"Create the reminder “{_s(a, 'title')}”",
+            summarize=lambda a: (
+                f"Create the reminder “{_s(a, 'title')}”"
+                + (f" for {_s(a, 'at', 40)}" if _s(a, "at") else "")
+                + (f", repeating {_s(a, 'repeat', 10)}" if _s(a, "repeat") not in ("", "none") else "")
+            ),
         ),
         Tool(
             "save_procedure",
@@ -669,7 +703,6 @@ TOOLS: dict[str, Tool] = {
             summarize=lambda a: f"Run the command “{_s(a, 'command', 200)}” in the project folder",
         ),
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
-        _blocked("web_search", "Search the web.", 1, "Web research arrives in Phase 16.", {"query": _TEXT}),
         _blocked(
             "submit_job_application",
             "Submit a job application.",
@@ -774,3 +807,17 @@ from jarvis.modules.career.tools import career_tools  # noqa: E402
 for _tool in career_tools():
     TOOLS[_tool.name] = _tool
 CAREER_TOOLS = frozenset(t for t in TOOLS if t.startswith("career_"))
+
+# ---- Research and documents (Phase 16, ADR 0017). Read-only research tools are also offered in chat.
+from jarvis.modules.research.tools import research_tools  # noqa: E402
+
+for _tool in research_tools():
+    TOOLS[_tool.name] = _tool
+RESEARCH_TOOLS = frozenset(t for t in TOOLS if t.startswith("research_"))
+
+# ---- Productivity (Phase 16, ADR 0017). Read-only productivity tools are also offered in chat.
+from jarvis.modules.productivity.tools import productivity_tools  # noqa: E402
+
+for _tool in productivity_tools():
+    TOOLS[_tool.name] = _tool
+PRODUCTIVITY_TOOLS = frozenset(t for t in TOOLS if t.startswith(("tasks_", "calendar_", "productivity_")))

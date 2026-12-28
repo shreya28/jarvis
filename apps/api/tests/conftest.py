@@ -59,6 +59,7 @@ def _test_settings(**overrides: object) -> Settings:
         "agent_sweep_seconds": 300,
         # The Gmail follow-up sweeper likewise stays out of the way; tests call sweep_follow_ups directly.
         "mail_sweep_seconds": 3600,
+        "productivity_sweep_seconds": 3600,
         # Workspace projects live in a throwaway folder, never in the developer's data/ folder.
         "workspace_root": Path(tempfile.gettempdir()) / "jarvis-test-workspaces",
         **overrides,
