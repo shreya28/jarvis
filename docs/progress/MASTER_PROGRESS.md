@@ -40,15 +40,16 @@ _Last updated: 2026-12-29_
 |---|---|---|---|---|
 | API `test_devices.py` | 14 | 14 | 0 | 0 |
 | API full suite, local (split into parts) | 462 collected | 318 of the 324 run | 0 confirmed | 2 (+ ~150 not run locally) |
-| ↳ notes | | | | 2 failures and 2 errors under memory pressure, all pass alone; the last ~150 tests (platform → workspace) stalled when Docker Desktop stopped responding at 0.2 GB free RAM. CI runs the full suite. |
+| ↳ notes | | | | 2 failures and 2 errors under memory pressure, all pass alone; the last ~150 tests (platform → workspace) stalled when Docker Desktop stopped responding at 0.2 GB free RAM. The full suite passed on CI (453/0). |
 | Mobile (Jest + React Native Testing Library) | 31 | 31 | 0 | 0 |
 | Android release build (`assembleRelease`) | 1 | 1 | 0 | 0 |
 | Android emulator smoke test | 1 | — | — | not run (shared emulator busy, too little RAM for a second) |
 | Web (vitest) | 123 | 123 | 0 | 0 |
 | Web tsc · eslint · mobile tsc | 3 | 3 | 0 | 0 |
 | ruff · ruff format · mypy strict | 151 files | clean | 0 | 0 |
-| E2E new `devices.spec.ts` | 1 | — | — | runs in CI |
-| CI (GitHub Actions) | 7 jobs | see PHASE_17 | | adds `mobile` and `android` |
+| E2E (CI, full suite) | 107 | 98 | 0 | 9 (desktop-only / mobile-skipped flows); new devices test passed |
+| API full suite (CI) | 462 | 453 | 0 | 9 (live checks) |
+| CI (GitHub Actions run 52511714348) | 7 jobs | 7 | 0 | 0 (adds `mobile` and `android`; full API suite and full E2E) |
 
 ## Known defects
 

@@ -50,14 +50,15 @@ API as the web app, so the permission gateway, approvals, audit log and rate lim
 | Suite | Total | Passed | Failed | Notes |
 |---|---|---|---|---|
 | API `tests/test_devices.py` | 14 | 14 | 0 | pairing, one-time use, expiry, throttling, rotation and reuse, browser tokens refused, removal, unpair, sign out everywhere |
-| API full suite (local, split into parts) | 462 collected | see notes | 0 confirmed | First 251 tests: 245 passed, 2 skipped, 2 failed and 2 errors under memory pressure (`test_conversations_api`, `test_finance`, `test_computer` desktop window, `test_forge` Redis timeout); all 4 pass when rerun alone. Next 73 (mail → phase2): all passed. The last ~150 (platform → workspace) **could not be completed locally**: Docker Desktop stopped responding with 0.2 GB RAM free; CI runs the full suite. |
+| API full suite (local, split into parts) | 462 collected | see notes | 0 confirmed | First 251 tests: 245 passed, 2 skipped, 2 failed and 2 errors under memory pressure (`test_conversations_api`, `test_finance`, `test_computer` desktop window, `test_forge` Redis timeout); all 4 pass when rerun alone. Next 73 (mail → phase2): all passed. The last ~150 (platform → workspace) **could not be completed locally**: Docker Desktop stopped responding with 0.2 GB RAM free; CI ran the full suite: 453 passed, 0 failed. |
 | API ruff / format / mypy | 151 files | clean | 0 | |
 | Mobile Jest + React Native Testing Library | 31 | 31 | 0 | 5 suites: URL rules, SSE, client (refresh, sign-out, offline, unpair, streaming), notifications and format, screens |
 | Mobile `tsc --noEmit` | | clean | 0 | |
 | Mobile `npm audit --omit=dev --audit-level=high` | | passes | 0 | 3 moderate; high advisories only in test tooling (jsdom via jest-expo) |
 | Web Vitest | 123 | 123 | 0 | adds devices client and user-agent label tests |
 | Web `tsc`, ESLint | | clean | 0 | |
-| Web E2E `e2e/devices.spec.ts` | 1 | not run locally | | runs in the CI `e2e` job |
+| Web E2E `e2e/devices.spec.ts` | 1 | 1 (CI, desktop) | 0 | not run locally |
+| **CI run 52511714348** (commit 4608de0) | 7 jobs | 7 | 0 | API 453 passed / 9 skipped (live checks); mobile 31/31; Android `assembleRelease` succeeded on ubuntu (APK uploaded as an artifact); E2E 98 passed / 9 skipped; web, desktop, secret scan green |
 
 ## Known issues and limits
 
