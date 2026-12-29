@@ -2,6 +2,19 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.17.0] — 2026-12-28
+
+### Added — Phase 17 (Mobile companions)
+- Phone app `apps/mobile` (Expo SDK 58, React Native, TypeScript). Decision record: ADR 0018. One codebase for Android and iOS; no business logic of its own, every screen calls the existing API.
+- Device pairing: Settings → **Phones** makes a one-time 10-character code (10 minutes, only its hash stored, a new code cancels the old one). `/api/v1/devices` endpoints: pair (public, rate limited per address and in total, audited, notifies you), refresh (device sessions only, rotation with reuse detection), unpair, list, remove. Removing a phone, or "Sign out everywhere", ends its access at once.
+- On the phone: refresh token in the Android Keystore / iOS Keychain, access token in memory only; plain HTTP only to this device or the emulator host (network security config and iOS ATS), HTTPS for anything else; optional fingerprint or face lock.
+- Screens: Home ("continue where you left off", running agents, waiting approvals, overdue tasks, unread), Chat (streamed replies, voice: tap to talk, replies read aloud), Tasks, Memory, Agents (runs, approvals with the typed code for high-impact actions, projects), Inbox, Settings.
+- Notifications on the phone: checked every 30 s while open, plus an optional background check (off by default; the phone decides how often, 15 min at the earliest). Remote push (Firebase / Apple) is not built: it needs your own accounts.
+- Tests: `tests/test_devices.py` (14), mobile Jest + React Native Testing Library (31), web unit tests for the Phones section, a browser test for pairing and removing a phone. CI jobs `mobile` (types, tests, audit) and `android` (release APK, uploaded as an artifact).
+
+### Not done
+- iOS: not built or tested (needs macOS and Xcode).
+
 ## [0.16.0] — 2026-12-28
 
 ### Added — Phase 16 (Research, documents and productivity)

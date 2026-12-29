@@ -8,6 +8,7 @@ from jarvis.modules.career import models as _career  # noqa: F401
 from jarvis.modules.commerce import models as _commerce  # noqa: F401
 from jarvis.modules.computer import models as _computer  # noqa: F401
 from jarvis.modules.conversations import models as _conversations  # noqa: F401
+from jarvis.modules.devices import models as _devices  # noqa: F401
 from jarvis.modules.finance import models as _finance  # noqa: F401
 from jarvis.modules.forge import models as _forge  # noqa: F401
 from jarvis.modules.github import models as _github  # noqa: F401

@@ -12,7 +12,7 @@
 | Cache / bus | Redis | Working memory, rate limits, pub/sub for live events, short-lived locks. |
 | Web | Next.js (App Router) + React + TypeScript + Tailwind + Framer Motion (`motion`) | Required by the brief; server components for shell, client components for live UI. |
 | Desktop | Electron shell around the web UI **(planned, Phase 10)** | Context isolation, sandboxed renderer, typed preload bridge for native Windows features. |
-| Mobile | React Native + Expo **(planned, Phase 17)** | Shares the API and auth; no duplicated business logic. |
+| Mobile | React Native + Expo (Phase 17, ADR 0018) | Shares the API and auth; no duplicated business logic. Android built; iOS needs macOS. |
 | Agents | LangGraph behind a provider-independent model layer **(planned, Phases 3 & 6)** | Durable, inspectable graphs; models are swappable. |
 | Durable workflows | Database-backed task checkpoints first; Temporal only if a workflow needs it **(planned, Phase 7)** | Avoids running a Temporal cluster before there is a workflow that justifies it. |
 | Local AI | Ollama on the host | Private, offline-capable default model. |
@@ -25,7 +25,7 @@ flowchart LR
     subgraph Clients
         web[Web dashboard<br/>Next.js]
         desk[Desktop app<br/>Electron - planned]
-        mob[Mobile companion<br/>Expo - planned]
+        mob[Mobile companion<br/>Expo]
     end
     subgraph Core["JARVIS core (modular monolith)"]
         api[FastAPI API<br/>/api/v1]
@@ -64,7 +64,7 @@ JARVIS/
 │   │   └── tests/
 │   ├── web/                # Next.js dashboard
 │   ├── desktop/            # Electron shell (planned)
-│   └── mobile/             # Expo companion (planned)
+│   └── mobile/             # Expo companion (Android; iOS needs macOS)
 ├── workers/                # background workers (planned)
 ├── infra/docker/           # compose files, DB init scripts
 ├── scripts/                # setup / dev / test helpers (PowerShell)
@@ -125,7 +125,7 @@ sequenceDiagram
 - **Owner bootstrap:** the first account can be created through `POST /auth/register`; after that registration is closed unless `JARVIS_ALLOW_REGISTRATION=true`.
 - Access tokens are short-lived HS256 JWTs carrying `sub`, `sid` (session id), `iat`, `exp`, `typ=access`.
 - Refresh tokens are random 256-bit values; only their SHA-256 hash is stored.
-- Mobile/desktop clients (later) will use the same endpoints with the refresh token in secure OS storage instead of a cookie.
+- The phone app pairs with a one-time code (`/api/v1/devices/pair`) and gets its own session lineage; its refresh token travels in the request body (`/devices/refresh`) and is kept in the Android Keystore / iOS Keychain, never in a cookie. See [ADR 0018](adr/0018-mobile-companions.md).
 
 ## 6. Data architecture
 

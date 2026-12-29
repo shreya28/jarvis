@@ -14,6 +14,10 @@ describe("relativeTime", () => {
 });
 
 describe("describeUserAgent", () => {
+  it("names paired phones by the name they were given", () => {
+    expect(describeUserAgent("JARVIS android app · Pixel 8")).toBe("Pixel 8 (JARVIS app on Android)");
+    expect(describeUserAgent("JARVIS ios app · My iPhone")).toBe("My iPhone (JARVIS app on iOS)");
+  });
   it("names common browsers and systems", () => {
     expect(
       describeUserAgent(

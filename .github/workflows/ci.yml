@@ -101,6 +101,56 @@ jobs:
       - name: Dependency audit (high and above)
         run: npm audit --audit-level=high
 
+  mobile:
+    name: Mobile app (types, tests, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npx jest --ci
+      # Test-only tooling (jsdom via jest-expo) has advisories without fixes; the app's own dependencies must be clean.
+      - name: Dependency audit of the app (high and above)
+        run: npm audit --omit=dev --audit-level=high
+
+  android:
+    name: Android build (release APK, debug-signed)
+    runs-on: ubuntu-latest
+    needs: [mobile]
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --clean --no-install
+      - name: Assemble
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64,arm64-v8a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-android-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
+
   e2e:
     name: End-to-end (Playwright + axe)
     runs-on: ubuntu-latest

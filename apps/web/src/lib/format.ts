@@ -26,6 +26,9 @@ export function absoluteTime(iso: string): string {
 /** Coarse, human description of a browser user-agent string. */
 export function describeUserAgent(ua: string | null): string {
   if (!ua) return "Unknown device";
+  // Paired phones label their session "JARVIS android app · <name>" (ADR 0018).
+  const app = /^JARVIS (android|ios) app · (.+)$/.exec(ua);
+  if (app) return `${app[2]} (JARVIS app on ${app[1] === "ios" ? "iOS" : "Android"})`;
   const browser = /Edg\//.test(ua)
     ? "Edge"
     : /Chrome\//.test(ua)

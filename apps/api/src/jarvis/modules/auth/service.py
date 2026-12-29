@@ -51,6 +51,7 @@ class IssuedTokens:
     access_token: str
     refresh_token: str
     expires_in: int
+    family_id: uuid.UUID | None = None  # the session lineage; paired devices are tied to it
 
 
 @dataclass(frozen=True)
@@ -96,7 +97,9 @@ async def _issue(
     access = create_access_token(
         user.id, auth_session.id, settings.secret_key.get_secret_value(), settings.access_token_ttl_minutes
     )
-    return IssuedTokens(user, access, refresh, settings.access_token_ttl_minutes * 60)
+    return IssuedTokens(
+        user, access, refresh, settings.access_token_ttl_minutes * 60, family_id=auth_session.family_id
+    )
 
 
 async def register(

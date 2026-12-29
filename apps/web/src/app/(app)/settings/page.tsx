@@ -11,6 +11,7 @@ import { useMotionPrefs } from "@/lib/motion-prefs";
 import { useTheme } from "@/lib/theme";
 import { useAsync } from "@/lib/use-async";
 import { ModelsSection } from "@/components/settings/models-section";
+import { PhonesSection } from "@/components/settings/phones-section";
 import { ReliabilitySection } from "@/components/settings/reliability-section";
 import { VoiceSection } from "@/components/settings/voice-section";
 
@@ -321,6 +322,10 @@ export default function SettingsPage() {
               )}
             </>
           )}
+        </Section>
+
+        <Section title="Phones" description="Pair the JARVIS app on your phone. Each phone can be removed here.">
+          <PhonesSection />
         </Section>
 
         <Section title="Sessions" description="Devices currently signed in to your account.">
