@@ -12,8 +12,12 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 - Notifications on the phone: checked every 30 s while open, plus an optional background check (off by default; the phone decides how often, 15 min at the earliest). Remote push (Firebase / Apple) is not built: it needs your own accounts.
 - Tests: `tests/test_devices.py` (14), mobile Jest + React Native Testing Library (31), web unit tests for the Phones section, a browser test for pairing and removing a phone. CI jobs `mobile` (types, tests, audit) and `android` (release APK, uploaded as an artifact).
 
+### Fixed
+- Android 15 draws apps edge to edge, so the header sat under the status bar (found in the emulator smoke test); the app now pads by the status bar height on Android.
+
 ### Not done
 - iOS: not built or tested (needs macOS and Xcode).
+- Not yet tried on a physical phone (smoke-tested on an Android 15 emulator).
 
 ## [0.16.0] — 2026-12-28
 

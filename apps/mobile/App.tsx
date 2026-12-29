@@ -1,7 +1,17 @@
 import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
-import { AppState, BackHandler, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import {
+  AppState,
+  BackHandler,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { checkForNotifications } from "./src/lib/checks";
 import { ChatScreen } from "./src/screens/ChatScreen";
 import { AgentsScreen } from "./src/screens/AgentsScreen";
@@ -34,6 +44,7 @@ const TABS: { name: Route["name"]; label: string }[] = [
   { name: "agents", label: "Agents" },
 ];
 const POLL_MS = 30_000;
+const ANDROID_TOP = Platform.OS === "android" ? (RNStatusBar.currentHeight ?? 0) : 0;
 
 export default function App() {
   return (
@@ -47,7 +58,8 @@ function Root() {
   const t = useTheme();
   const { status } = useSession();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+    // SafeAreaView only pads on iOS; Android draws edge to edge, so pad by the status bar there.
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg, paddingTop: ANDROID_TOP }}>
       <StatusBar style="auto" />
       {status === "loading" && <Loading />}
       {status === "unpaired" && <PairScreen />}

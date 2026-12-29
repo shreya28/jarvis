@@ -6,7 +6,7 @@ _Last updated: 2026-12-29_
 |---|---|
 | Current phase | **Phase 18 — Proactive intelligence** (next) |
 | Current milestone | — |
-| Completed phases | Phase 0 – Phase 17 (Phase 17: Android built and tested, not yet run on a device; iOS blocked without macOS; Gmail and Google Calendar wait for your Google OAuth client and consent; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in; Career's LinkedIn API is blocked; research works without accounts, general web search needs your Brave key) |
+| Completed phases | Phase 0 – Phase 17 (Phase 17: Android built and tested on an emulator, not yet on a physical phone; iOS blocked without macOS; Gmail and Google Calendar wait for your Google OAuth client and consent; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in; Career's LinkedIn API is blocked; research works without accounts, general web search needs your Brave key) |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -30,7 +30,7 @@ _Last updated: 2026-12-29_
 | 14 | Commerce | ✅ Complete · activation waits for your Swiggy sign-in | [PHASE_14](PHASE_14.md) · Swiggy's **official MCP servers** (Instamart, Food) with OAuth 2.1 + PKCE; schema-driven calls (tool inputs read from Swiggy, never guessed); live search with comparisons and "not given" for missing fields; lists, cart, checkout bound to the confirmed cart (typed PLACE ORDER / L4 code), payment status, history, tracking, explainable suggestions; Blinkit **blocked** (no official API); tested against a local stand-in; **no real Swiggy session yet** |
 | 15 | Career | ✅ Complete · LinkedIn API blocked | [PHASE_15](PHASE_15.md) · discovery from companies' public Greenhouse, Lever and Ashby boards (read live against three real boards), each role with its verified source and every field or "not given"; profile from your LinkedIn data export; JD analysis, eligibility and explained matching; ranking with paid internships first; research incl. Wikipedia with `JARVIS_CONTACT`; resume, cover letter, recruiter message and interview prep from your facts only (invented claims refused); tracker where approve, submit and outcome are yours; JARVIS never applies or contacts anyone |
 | 16 | Research, documents, productivity | ✅ Complete · Calendar waits for your consent | [PHASE_16](PHASE_16.md) · paper search on OpenAlex and arXiv (OpenAlex and Crossref verified live), web search with your Brave key or Wikipedia (`JARVIS_CONTACT`); sources with attribution, word-for-word findings, comparison, gaps, APA/IEEE/BibTeX; model reports labelled AI interpretation with citations and quotes checked; DOCX/XLSX/PPTX/PDF/HTML/Markdown in and out; Google Calendar (own consent, guests emailed only by choice), tasks, reminders, deadlines, email tasks, scheduling, counted briefings; automations off until you turn them on and local only; **Calendar tested only against a stand-in** |
-| 17 | Mobile companions | ✅ Android built and tested · ⛔ iOS blocked (needs macOS) | [PHASE_17](PHASE_17.md) · Expo app for Android and iOS on the shared API; pairing with a one-time code, device sessions with rotation and removal, Keystore-held token, chat with streaming, voice, local notifications, tasks, memory, projects, agent runs and approvals, continuity; release APK builds (debug-signed, 12 permissions); **not yet run on an emulator or phone**; no remote push |
+| 17 | Mobile companions | ✅ Android built and tested · ⛔ iOS blocked (needs macOS) | [PHASE_17](PHASE_17.md) · Expo app for Android and iOS on the shared API; pairing with a one-time code, device sessions with rotation and removal, Keystore-held token, chat with streaming, voice, local notifications, tasks, memory, projects, agent runs and approvals, continuity; release APK builds (debug-signed, 12 permissions); smoke-tested on an Android 15 emulator; no remote push |
 | 18 | Proactive intelligence | ⏳ Next | |
 | 19 | Final audit & release | Pending | |
 
@@ -43,7 +43,7 @@ _Last updated: 2026-12-29_
 | ↳ notes | | | | 2 failures and 2 errors under memory pressure, all pass alone; the last ~150 tests (platform → workspace) stalled when Docker Desktop stopped responding at 0.2 GB free RAM. The full suite passed on CI (453/0). |
 | Mobile (Jest + React Native Testing Library) | 31 | 31 | 0 | 0 |
 | Android release build (`assembleRelease`) | 1 | 1 | 0 | 0 |
-| Android emulator smoke test | 1 | — | — | not run (shared emulator busy, too little RAM for a second) |
+| Android emulator smoke test (pair, home, tasks, agents, chat) | 1 | 1 | 0 | 0 (found and fixed the status-bar overlap) |
 | Web (vitest) | 123 | 123 | 0 | 0 |
 | Web tsc · eslint · mobile tsc | 3 | 3 | 0 | 0 |
 | ruff · ruff format · mypy strict | 151 files | clean | 0 | 0 |
@@ -53,7 +53,7 @@ _Last updated: 2026-12-29_
 
 ## Known defects
 
-- Mobile: the APK has not been installed and used on an emulator or phone yet; iOS is not built (no macOS); no remote push (needs your Firebase/Apple accounts); Wi-Fi use needs HTTPS in front of the API. See [PHASE_17](PHASE_17.md).
+- Mobile: tested on an Android 15 emulator only (voice, notifications, biometric lock and approvals not exercised on a device); iOS is not built (no macOS); no remote push (needs your Firebase/Apple accounts); Wi-Fi use needs HTTPS in front of the API. See [PHASE_17](PHASE_17.md).
 - Research and productivity: Google Calendar tested only against a stand-in (needs your consent); arXiv not verified live (rate limit); Brave only against a stand-in; model reports' paraphrases are not checked, only citation numbers and quotes. See [PHASE_16](PHASE_16.md).
 
 - Career: the LinkedIn API is blocked (partner-only); only Greenhouse, Lever and Ashby boards are read; extraction is rule-based. See [PHASE_15](PHASE_15.md).
@@ -71,7 +71,7 @@ _Last updated: 2026-12-29_
 ## Next implementation steps
 
 1. Phase 18: Proactive intelligence.
-1. Phone: run the APK on an emulator or your phone (`adb install`, `adb reverse tcp:8040 tcp:8040`, pair from Settings → Phones). iOS: build on a Mac with Xcode.
+1. Phone: try the APK on your own phone (`adb install`, `adb reverse tcp:8040 tcp:8040`, pair from Settings → Phones). iOS: build on a Mac with Xcode.
 1. Google Calendar: add the calendar redirect URI to your Google OAuth client, enable the Calendar API, then press Connect on the Productivity page.
 2. Career: import your LinkedIn data export and follow a few companies' job boards on the Career page.
 3. Phase 14 live check: sign in with Swiggy on the Shopping page, choose an address and run a search (read-only first).

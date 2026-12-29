@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | ✅ Android built and tested (release APK + unit/component tests; on-device run still to do) · ⛔ iOS blocked (needs macOS and Xcode) |
+| Status | ✅ Android built and tested (release APK, unit/component tests, emulator smoke test) · ⛔ iOS blocked (needs macOS and Xcode) |
 | Version | 0.17.0 |
 | Decision record | [ADR 0018](../adr/0018-mobile-companions.md) |
 | App | [`apps/mobile`](../../apps/mobile/README.md) |
@@ -42,7 +42,8 @@ API as the web app, so the permission gateway, approvals, audit log and rate lim
 | `expo prebuild -p android` + `gradlew assembleRelease` (x86_64, arm64-v8a) | **BUILD SUCCESSFUL** (first build 37 min 51 s including the NDK 27.1 download; rebuild 32 min 25 s) |
 | APK | `io.github.shreya28.jarvis` 0.17.0, target SDK 36, 40 MB, signature verified (APK Signature Scheme v2, Android debug key) |
 | Merged manifest | `allowBackup=false`, network security config present (cleartext only to 127.0.0.1, localhost, 10.0.2.2); 12 permissions: INTERNET, RECORD_AUDIO, POST_NOTIFICATIONS, USE_BIOMETRIC, USE_FINGERPRINT, MODIFY_AUDIO_SETTINGS, VIBRATE, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED, WAKE_LOCK, FOREGROUND_SERVICE (WorkManager for background checks) and the app's own receiver permission. 21 library permissions (Firebase push, install referrer, launcher badges) are blocked. |
-| Emulator smoke test (install, pair, load data) | **Not done.** The test API and pairing code were ready, but the only emulator was another project's session in use (its app in the foreground) and less than 1 GB of RAM was free for a second one. |
+| Emulator smoke test (Android 15 emulator, x86_64, release APK against the test-mode API) | **Passed, 2026-12-29.** Installed; paired with a one-time code typed on the phone; Home showed live counts (2 unread); Tasks showed the seeded task ("Submit lab record", High, due 2026-12-31); Agents loaded; a chat message went to the API and the scripted test model's reply streamed back; the API listed the phone as an active Android device. Reinstalling the update kept the pairing (token in the Keystore survived). Not exercised on the device: voice recording, notifications, biometric lock, approvals, unpair (these are covered by unit/component tests and the web E2E). |
+| Defect found and fixed | On Android 15 (edge to edge) the header drew under the status bar: React Native's `SafeAreaView` pads only on iOS. Fixed by padding by the status bar height on Android; rebuilt (16 min 39 s) and re-checked on the emulator. `react-native-safe-area-context` was tried first and dropped: its native build exceeds Windows' 260-character path limit in this folder. |
 | iOS | **Not built** (no macOS). |
 
 ## Tests
@@ -62,7 +63,7 @@ API as the web app, so the permission gateway, approvals, audit log and rate lim
 
 ## Known issues and limits
 
-- **No on-device run yet**: the APK has not been installed and used on an emulator or phone (see Checkpoint 17).
+- **Emulator only**: tested on an Android 15 emulator, not yet on a physical phone; voice, notifications, biometric lock and approvals were not exercised on the device. The bottom gesture bar overlaps the lower edge of the tab bar slightly (labels stay clear).
 - The local API suite was not completed in one run on this machine (memory pressure); CI is the full-suite evidence.
 
 - **iOS is blocked**: no macOS here. The code is shared and the iOS config (bundle id, microphone and Face ID texts, ATS) is set, but nothing claims an iOS build. On a Mac: `npx expo prebuild -p ios`, then build in Xcode or with EAS Build.
