@@ -746,8 +746,17 @@ async def budgets(session: AsyncSession, user_id: uuid.UUID, month: str | None =
     }
 
 
-async def check_alerts(session: AsyncSession, user_id: uuid.UUID) -> list[str]:
-    """Budget alerts for the current month: one notification per category, threshold (80%, 100%) and month."""
+async def check_alerts(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    notify_owner: bool = True,
+    deliver_after: datetime | None = None,
+) -> list[str]:
+    """Budget alerts for the current month: one notification per category, threshold (80%, 100%) and month.
+
+    The budget monitor (ADR 0019) may keep them to its feed (notify_owner=False) or hold them for
+    quiet hours."""
     month = parse.month_of(await today(session, user_id))
     status = await budgets(session, user_id, month)
     sent = {
@@ -780,15 +789,17 @@ async def check_alerts(session: AsyncSession, user_id: uuid.UUID) -> list[str]:
                     if over
                     else f"{item['category']}: {item['percent']}% of the budget used"
                 )
-                notify(
-                    session,
-                    user_id,
-                    title,
-                    source="finance",
-                    level="warning" if over else "info",
-                    body=f"{inr(item['spent'])} of {inr(item['budget'])} spent in {month}.",
-                    link="/finance",
-                )
+                if notify_owner:
+                    notify(
+                        session,
+                        user_id,
+                        title,
+                        source="finance",
+                        level="warning" if over else "info",
+                        body=f"{inr(item['spent'])} of {inr(item['budget'])} spent in {month}.",
+                        link="/finance",
+                        deliver_after=deliver_after,
+                    )
                 session.add(
                     FinAlert(
                         id=uuid.uuid4(),

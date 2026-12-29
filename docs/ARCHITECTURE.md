@@ -13,6 +13,7 @@
 | Web | Next.js (App Router) + React + TypeScript + Tailwind + Framer Motion (`motion`) | Required by the brief; server components for shell, client components for live UI. |
 | Desktop | Electron shell around the web UI **(planned, Phase 10)** | Context isolation, sandboxed renderer, typed preload bridge for native Windows features. |
 | Mobile | React Native + Expo (Phase 17, ADR 0018) | Shares the API and auth; no duplicated business logic. Android built; iOS needs macOS. |
+| Background monitors | In-process sweeper with Postgres leases (`FOR UPDATE SKIP LOCKED`), Phase 18, ADR 0019 | No extra scheduler service; safe with several API processes; monitors only read and notify. |
 | Agents | LangGraph behind a provider-independent model layer **(planned, Phases 3 & 6)** | Durable, inspectable graphs; models are swappable. |
 | Durable workflows | Database-backed task checkpoints first; Temporal only if a workflow needs it **(planned, Phase 7)** | Avoids running a Temporal cluster before there is a workflow that justifies it. |
 | Local AI | Ollama on the host | Private, offline-capable default model. |

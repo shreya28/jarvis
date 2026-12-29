@@ -294,6 +294,8 @@ async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.As
         "productivity_weekly",
         "productivity_deadlines",
         "productivity_propose_schedule",
+        # Phase 18: listing monitors (L1). Proposing one is L3, which chat can never clear.
+        "proactive_monitors",
     }
 
 

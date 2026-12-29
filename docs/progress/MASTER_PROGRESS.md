@@ -4,9 +4,9 @@ _Last updated: 2026-12-29_
 
 | Field | Value |
 |---|---|
-| Current phase | **Phase 18 — Proactive intelligence** (next) |
+| Current phase | **Phase 19 — Final audit & release** (next) |
 | Current milestone | — |
-| Completed phases | Phase 0 – Phase 17 (Phase 17: Android built and tested on an emulator, not yet on a physical phone; iOS blocked without macOS; Gmail and Google Calendar wait for your Google OAuth client and consent; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in; Career's LinkedIn API is blocked; research works without accounts, general web search needs your Brave key) |
+| Completed phases | Phase 0 – Phase 18 (Phase 18: email and GitHub monitors tested only against stand-ins until Gmail and your GitHub App are connected; Phase 17: Android built and tested on an emulator, not yet on a physical phone; iOS blocked without macOS; Gmail and Google Calendar wait for your Google OAuth client and consent; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in; Career's LinkedIn API is blocked; research works without accounts, general web search needs your Brave key) |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -31,10 +31,22 @@ _Last updated: 2026-12-29_
 | 15 | Career | ✅ Complete · LinkedIn API blocked | [PHASE_15](PHASE_15.md) · discovery from companies' public Greenhouse, Lever and Ashby boards (read live against three real boards), each role with its verified source and every field or "not given"; profile from your LinkedIn data export; JD analysis, eligibility and explained matching; ranking with paid internships first; research incl. Wikipedia with `JARVIS_CONTACT`; resume, cover letter, recruiter message and interview prep from your facts only (invented claims refused); tracker where approve, submit and outcome are yours; JARVIS never applies or contacts anyone |
 | 16 | Research, documents, productivity | ✅ Complete · Calendar waits for your consent | [PHASE_16](PHASE_16.md) · paper search on OpenAlex and arXiv (OpenAlex and Crossref verified live), web search with your Brave key or Wikipedia (`JARVIS_CONTACT`); sources with attribution, word-for-word findings, comparison, gaps, APA/IEEE/BibTeX; model reports labelled AI interpretation with citations and quotes checked; DOCX/XLSX/PPTX/PDF/HTML/Markdown in and out; Google Calendar (own consent, guests emailed only by choice), tasks, reminders, deadlines, email tasks, scheduling, counted briefings; automations off until you turn them on and local only; **Calendar tested only against a stand-in** |
 | 17 | Mobile companions | ✅ Android built and tested · ⛔ iOS blocked (needs macOS) | [PHASE_17](PHASE_17.md) · Expo app for Android and iOS on the shared API; pairing with a one-time code, device sessions with rotation and removal, Keystore-held token, chat with streaming, voice, local notifications, tasks, memory, projects, agent runs and approvals, continuity; release APK builds (debug-signed, 12 permissions); smoke-tested on an Android 15 emulator; no remote push |
-| 18 | Proactive intelligence | ⏳ Next | |
-| 19 | Final audit & release | Pending | |
+| 18 | Proactive intelligence | ✅ Complete | [PHASE_18](PHASE_18.md) · nine monitor kinds (briefing, email, GitHub, projects, deadlines, internships, budget, task follow-ups, websites), all created switched off; per-source data access off by default; frequency, notify-or-page-only delivery, background switch, quiet hours that hold notifications; one lease-based scheduler with backoff; agents may only propose monitors (L3, created off); **email and GitHub monitors tested only against stand-ins** |
+| 19 | Final audit & release | ⏳ Next | |
 
-## Test totals (latest runs, 2026-12-29, Phase 17)
+## Test totals (latest runs, 2026-12-29, Phase 18)
+
+| Suite | Total | Passed | Failed | Skipped |
+|---|---|---|---|---|
+| API `test_proactive.py` | 15 | 15 | 0 | 0 |
+| API productivity, agents, finance, career (touched by Phase 18) | 73 | 73 | 0 | 0 |
+| API full suite (local) | — | not run (memory) | — | — |
+| Web (vitest) | 128 | 128 | 0 | 0 |
+| Web tsc · eslint | 2 | 2 | 0 | 0 |
+| ruff · ruff format · mypy strict | 158 files | clean | 0 | 0 |
+| CI | pending | | | |
+
+### Phase 17 runs
 
 | Suite | Total | Passed | Failed | Skipped |
 |---|---|---|---|---|
@@ -53,6 +65,7 @@ _Last updated: 2026-12-29_
 
 ## Known defects
 
+- Proactive: email and GitHub monitors tested only against stand-ins; monitors run only while the API runs; website monitoring reads visible text only (no JavaScript rendering). See [PHASE_18](PHASE_18.md).
 - Mobile: tested on an Android 15 emulator only (voice, notifications, biometric lock and approvals not exercised on a device); iOS is not built (no macOS); no remote push (needs your Firebase/Apple accounts); Wi-Fi use needs HTTPS in front of the API. See [PHASE_17](PHASE_17.md).
 - Research and productivity: Google Calendar tested only against a stand-in (needs your consent); arXiv not verified live (rate limit); Brave only against a stand-in; model reports' paraphrases are not checked, only citation numbers and quotes. See [PHASE_16](PHASE_16.md).
 

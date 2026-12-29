@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jarvis.modules.audit.models import AuditEvent
 from jarvis.modules.notifications.models import Notification
+from jarvis.modules.notifications.service import delivered
 
 
 @dataclass(slots=True)
@@ -117,14 +118,16 @@ async def _unread_notifications(ctx: ToolContext, args: dict[str, Any]) -> dict[
     rows = (
         await ctx.session.execute(
             select(Notification.title, Notification.level, Notification.created_at)
-            .where(Notification.user_id == ctx.user_id, Notification.read_at.is_(None))
+            .where(Notification.user_id == ctx.user_id, Notification.read_at.is_(None), delivered())
             .order_by(Notification.created_at.desc())
             .limit(10)
         )
     ).all()
     total = (
         await ctx.session.execute(
-            select(func.count()).where(Notification.user_id == ctx.user_id, Notification.read_at.is_(None))
+            select(func.count()).where(
+                Notification.user_id == ctx.user_id, Notification.read_at.is_(None), delivered()
+            )
         )
     ).scalar_one()
     return {
@@ -821,3 +824,10 @@ from jarvis.modules.productivity.tools import productivity_tools  # noqa: E402
 for _tool in productivity_tools():
     TOOLS[_tool.name] = _tool
 PRODUCTIVITY_TOOLS = frozenset(t for t in TOOLS if t.startswith(("tasks_", "calendar_", "productivity_")))
+
+# ---- Background intelligence (Phase 18, ADR 0019). The read-only tool is also offered in chat.
+from jarvis.modules.proactive.tools import proactive_tools  # noqa: E402
+
+for _tool in proactive_tools():
+    TOOLS[_tool.name] = _tool
+PROACTIVE_TOOLS = frozenset(t for t in TOOLS if t.startswith("proactive_"))

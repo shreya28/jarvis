@@ -278,7 +278,7 @@ def _apply(o: CareerOpportunity, row: dict[str, Any]) -> None:
 
 
 async def refresh_source(
-    session: AsyncSession, cfg: Settings, user_id: uuid.UUID, source_id: uuid.UUID
+    session: AsyncSession, cfg: Settings, user_id: uuid.UUID, source_id: uuid.UUID, *, notify_new: bool = True
 ) -> dict[str, Any]:
     src = await session.get(CareerSource, source_id)
     if src is None or src.user_id != user_id:
@@ -336,7 +336,7 @@ async def refresh_source(
     audit.record(
         session, "career.source_refreshed", user_id, board=key, open=len(got["jobs"]), new=new, closed=closed
     )
-    if new and existing:
+    if new and existing and notify_new:
         notify(
             session,
             user_id,
@@ -366,12 +366,15 @@ async def remove_source(session: AsyncSession, user_id: uuid.UUID, source_id: uu
     await session.commit()
 
 
-async def refresh_all(session: AsyncSession, cfg: Settings, user_id: uuid.UUID) -> dict[str, Any]:
+async def refresh_all(
+    session: AsyncSession, cfg: Settings, user_id: uuid.UUID, *, notify_new: bool = True
+) -> dict[str, Any]:
+    """Refresh every board the owner follows. The internship monitor passes notify_new=False (ADR 0019)."""
     ids = list(await session.scalars(select(CareerSource.id).where(CareerSource.user_id == user_id)))
     done, failed = [], []
     for sid in ids:
         try:
-            done.append(await refresh_source(session, cfg, user_id, sid))
+            done.append(await refresh_source(session, cfg, user_id, sid, notify_new=notify_new))
         except BoardFailed as exc:
             failed.append({"id": str(sid), "error": exc.detail})
     return {"refreshed": done, "failed": failed}

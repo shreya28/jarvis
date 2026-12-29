@@ -26,6 +26,7 @@ export const CAPABILITIES: Capability[] = [
   { name: "Research & documents", phase: 16, status: "live", note: "papers from OpenAlex, Crossref and arXiv (no key needed), web search with your Brave key or Wikipedia; PDF, DOCX, XLSX, PPTX and Markdown in and out" },
   { name: "Tasks, reminders & briefings", phase: 16, status: "live", note: "daily briefings, weekly summaries and deadline alerts run only when you turn them on" },
   { name: "Google Calendar", phase: 16, status: "ready", note: "tested against a simulated Google Calendar; needs the calendar redirect URI on your Google OAuth client and your consent" },
+  { name: "Background intelligence", phase: 18, status: "live", note: "monitors you configure, all off until you switch them on; email and GitHub monitors need those integrations connected" },
 ];
 
 export type Integration = {

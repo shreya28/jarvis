@@ -15,6 +15,7 @@ import {
   MousePointerClick,
   MessagesSquare,
   PlugZap,
+  Radar,
   Settings,
   ShoppingCart,
   type LucideIcon,
@@ -36,6 +37,7 @@ export const NAV_PRIMARY: NavItem[] = [
   { href: "/career", label: "Career", icon: Briefcase, description: "Internships and jobs from company boards, resumes, applications and interview prep", keywords: "career job internship resume cv cover letter linkedin application interview stipend" },
   { href: "/research", label: "Research", icon: BookOpenText, description: "Papers and web sources, citations, literature reviews and reports", keywords: "research paper academic citation literature review report pdf docx xlsx pptx document" },
   { href: "/productivity", label: "Productivity", icon: CalendarCheck, description: "Briefing, tasks, reminders, deadlines and Google Calendar", keywords: "calendar task todo reminder deadline briefing weekly schedule plan" },
+  { href: "/proactive", label: "Proactive", icon: Radar, description: "Background monitors: briefings, mail, GitHub, deadlines, internships, budgets and websites", keywords: "monitor background briefing alert watch website quiet hours schedule notify" },
   { href: "/memory", label: "Memory", icon: Brain, description: "What JARVIS remembers", keywords: "facts knowledge" },
   { href: "/integrations", label: "Integrations", icon: PlugZap, description: "Connected services", keywords: "gmail github calendar" },
 ];

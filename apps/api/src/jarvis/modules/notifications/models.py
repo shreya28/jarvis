@@ -26,6 +26,8 @@ class Notification(Base):
     source: Mapped[str] = mapped_column(String(40), nullable=False)  # module that raised it
     link: Mapped[str | None] = mapped_column(String(300))  # in-app path only
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Held during the owner's quiet hours (ADR 0019): hidden from every list and count until this time.
+    deliver_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

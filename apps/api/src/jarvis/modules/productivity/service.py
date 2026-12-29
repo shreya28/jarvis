@@ -33,7 +33,7 @@ from jarvis.modules.mail.gmail import (
     state_hash,
     unseal,
 )
-from jarvis.modules.notifications.service import notify
+from jarvis.modules.notifications.service import delivered, hold_until, notify
 from jarvis.modules.productivity.gcal import SCOPES, CalendarClient, event_path
 from jarvis.modules.productivity.models import (
     CalendarAccount,
@@ -1033,7 +1033,7 @@ async def briefing(session: AsyncSession, user_id: uuid.UUID, day: date | None =
     unread = await session.scalar(
         select(func.count())
         .select_from(Notification)
-        .where(Notification.user_id == user_id, Notification.read_at.is_(None))
+        .where(Notification.user_id == user_id, Notification.read_at.is_(None), delivered())
     )
     lines = [f"## {day.strftime('%A, %d %B %Y')}", ""]
     lines.append(f"**Calendar:** {len(evs)} event(s)" + (f" ({cal_note})" if cal_note else ""))
@@ -1353,8 +1353,14 @@ async def run_automations(session: AsyncSession, now: datetime | None = None) ->
         local = now.astimezone(tz)
         today = local.date().isoformat()
         state = dict(row.state or {})
+        # ADR 0019: held during quiet hours; the proactive briefing / deadline monitors replace these when on.
+        held = await hold_until(session, row.user_id, now)
+        from jarvis.modules.proactive.service import enabled_kinds
+
+        taken = await enabled_kinds(session, row.user_id)
         if (
             p["daily_briefing"]
+            and "briefing" not in taken
             and local.time() >= _hm(p["briefing_time"], "08:00")
             and state.get("briefing") != today
         ):
@@ -1369,6 +1375,7 @@ async def run_automations(session: AsyncSession, now: datetime | None = None) ->
                 row.user_id,
                 f"Your briefing for {local.strftime('%d %b')}",
                 source="productivity",
+                deliver_after=held,
                 body=body,
                 link="/productivity",
             )
@@ -1386,6 +1393,7 @@ async def run_automations(session: AsyncSession, now: datetime | None = None) ->
                 row.user_id,
                 "Your weekly summary",
                 source="productivity",
+                deliver_after=held,
                 link="/productivity",
                 body=(
                     f"{len(w['completed'])} task(s) completed, {w['open']} open, {len(w['overdue'])} overdue."
@@ -1395,6 +1403,7 @@ async def run_automations(session: AsyncSession, now: datetime | None = None) ->
             sent += 1
         if (
             p["deadline_alerts"]
+            and "deadlines" not in taken
             and local.time() >= _hm(p["briefing_time"], "08:00")
             and state.get("deadlines") != today
         ):
@@ -1406,6 +1415,7 @@ async def run_automations(session: AsyncSession, now: datetime | None = None) ->
                     row.user_id,
                     f"{len(dl['items'])} deadline(s) in the next {p['deadline_days']} day(s)",
                     source="productivity",
+                    deliver_after=held,
                     level="warning" if dl["overdue"] else "info",
                     body=first,
                     link="/productivity",

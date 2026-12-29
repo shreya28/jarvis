@@ -432,6 +432,23 @@ See [ADR 0006](adr/0006-long-term-memory.md).
 - **Notifications:** local only. Foreground poll every 30 s; optional background task (expo-background-task,
   ≥15 min, off by default) announces unseen unread items (at most 3 plus a summary). No FCM/APNs.
 
+## 10l. Proactive intelligence **(built, Phase 18 — see ADR 0019)** {#proactive}
+
+- **Module `proactive`:** `kinds.py` (nine kinds with config models and frequency limits), `checks.py` (one
+  read-only check per kind returning items with a stable key, or `Skip(reason)`), `service.py` (preferences,
+  CRUD, scheduling, delivery, sweeper), `router.py` (`/api/v1/proactive`), `tools.py` (L1 list, L3 propose).
+- **Tables:** `proactive_monitors` (config, state with seen keys capped at 500, `next_run_at`, `lease_until`,
+  failures), `proactive_runs` (last 30 per monitor), `proactive_prefs` (background switch, per-source grants,
+  agents may propose).
+- **Run:** the sweeper claims due monitors (owner's background switch on) with `FOR UPDATE SKIP LOCKED` and a
+  10-minute lease → check under a 60 s timeout → new items by key → notification (≤3 separate, more as one
+  summary) or page only → next run (daily kinds at local time; failures back off, one alert at 3).
+- **Quiet hours:** `notify(..., deliver_after=)`; list, unread count and mark-all-read filter on
+  `deliver_after <= now()`. Used by monitors and Phase 16 automations, not by owner-set reminders.
+- **Boundaries:** checks call existing module services (mail, GitHub, career, finance, productivity, research
+  fetcher with its private-network refusal); no check sends, writes outside its own state, or reaches a source
+  the owner has not granted.
+
 ## 11. Integrations **(Phases 11–16)**
 
 Only official APIs or authorised MCP servers. Where no authorised consumer API exists (e.g. Blinkit, LinkedIn job search), JARVIS ships the integration abstraction, import paths (CSV/PDF statements, manual entry) and mock-based tests, and marks live activation as **blocked** until authorised access exists. JARVIS never stores UPI PINs, banking passwords or OTPs, and never bypasses CAPTCHAs or authentication.

@@ -44,6 +44,8 @@ from jarvis.modules.mail.router import router as mail_router
 from jarvis.modules.memory.embeddings import make_embedder
 from jarvis.modules.memory.router import router as memory_router
 from jarvis.modules.notifications.router import router as notifications_router
+from jarvis.modules.proactive import service as proactive
+from jarvis.modules.proactive.router import router as proactive_router
 from jarvis.modules.productivity import service as productivity
 from jarvis.modules.productivity.router import router as productivity_router
 from jarvis.modules.research import service as research
@@ -98,6 +100,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.productivity_sweeper = asyncio.create_task(
             productivity.sweeper(app.state.db, settings.productivity_sweep_seconds)
         )
+        # Background intelligence (ADR 0019): the owner's monitors, all created switched off.
+        app.state.proactive_sweeper = asyncio.create_task(
+            proactive.sweeper(app.state.db, settings, settings.proactive_sweep_seconds)
+        )
         workspace_events.hub().start(settings.redis_url.get_secret_value())
         log.info("startup", version=__version__, env=settings.env.value)
         try:
@@ -110,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.computer_sweeper,
                 app.state.mail_sweeper,
                 app.state.productivity_sweeper,
+                app.state.proactive_sweeper,
             ):
                 sweep.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -172,6 +179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     v1.include_router(research_router)
     v1.include_router(productivity_router)
     v1.include_router(devices_router)
+    v1.include_router(proactive_router)
     app.include_router(v1)
     app.include_router(health_router)
     return app

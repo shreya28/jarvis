@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -195,6 +195,8 @@ class Settings(BaseSettings):
     productivity_sweep_seconds: float = Field(
         default=30, ge=1, le=3600, alias="JARVIS_PRODUCTIVITY_SWEEP_SECONDS"
     )
+    # ---- Background intelligence (Phase 18, ADR 0019): how often the scheduler looks for due monitors.
+    proactive_sweep_seconds: float = Field(default=30, ge=1, le=3600, alias="JARVIS_PROACTIVE_SWEEP_SECONDS")
 
     # ---- Reliability (Phase 7). ----
     # A worker holds a lease on each agent run it drives and renews it; a run whose lease lapses (worker

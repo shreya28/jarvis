@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { CAPABILITIES, INTEGRATIONS } from "@/lib/capabilities";
 
 describe("capability registry", () => {
-  it("never marks a phase live before its checkpoint (currently Phase 16)", () => {
+  it("never marks a phase live before its checkpoint (currently Phase 18)", () => {
     const live = CAPABILITIES.filter((c) => c.status === "live").map((c) => c.phase);
-    expect(Math.max(...live)).toBeLessThanOrEqual(16);
+    expect(Math.max(...live)).toBeLessThanOrEqual(18);
   });
   it("lists Google Calendar as ready until the owner consents, and research as live", () => {
     expect(CAPABILITIES.find((c) => c.name === "Google Calendar")?.status).toBe("ready");

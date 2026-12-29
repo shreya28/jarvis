@@ -2,6 +2,21 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.18.0] — 2026-12-29
+
+### Added — Phase 18 (Proactive intelligence)
+- Background monitors (decision record: ADR 0019), on the new **Proactive** page and at `/api/v1/proactive`: morning briefing, email, GitHub, projects (agent runs and Forge plans), deadlines, internships, budgets, task follow-ups and website monitoring (up to 10 pages). Every monitor is created switched off and only reports; none acts.
+- Controls: frequency per monitor within each kind's limits (daily kinds at a local time), notify or keep results on the page only, run now, run history (last 30), and a background switch that pauses everything without replaying missed runs.
+- Data access per source (Mail, GitHub, Google Calendar, Finance, Career, Websites), all off by default; a monitor cannot be switched on while its source is off.
+- Quiet hours now hold notifications until the window ends (monitors and the Phase 16 automations); held notifications are not listed, counted or marked read early.
+- Scheduler: one sweeper (`JARVIS_PROACTIVE_SWEEP_SECONDS`, default 30) with `FOR UPDATE SKIP LOCKED` leases, a 60 s limit per run, backoff up to a day and one alert after 3 failures in a row.
+- Agent tools: `proactive_monitors` (L1) and `proactive_create_monitor` (L3, needs your approval, created switched off); you can forbid agents from proposing monitors. Added to the Productivity Agent.
+- Database: `proactive_monitors`, `proactive_runs`, `proactive_prefs`, and `notifications.deliver_after`.
+
+### Changed
+- Productivity's daily briefing and deadline alerts step aside while the matching Proactive monitor is on.
+- Career `refresh_all` and Finance `check_alerts` accept options so monitors can refresh or alert without duplicate notifications.
+
 ## [0.17.0] — 2026-12-28
 
 ### Added — Phase 17 (Mobile companions)

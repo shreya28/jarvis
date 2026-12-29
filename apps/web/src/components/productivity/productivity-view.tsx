@@ -612,6 +612,9 @@ function AutomationsPanel({ initial }: { initial: Prefs }) {
         <Switch checked={p.daily_briefing} onChange={(v) => save({ daily_briefing: v })} label="Daily briefing" description={`A notification each day after ${p.briefing_time}.`} />
         <Switch checked={p.weekly_summary} onChange={(v) => save({ weekly_summary: v })} label="Weekly summary" description={`Every ${DAY_NAMES[p.weekly_day]} after ${p.weekly_time}.`} />
         <Switch checked={p.deadline_alerts} onChange={(v) => save({ deadline_alerts: v })} label="Deadline alerts" description={`Anything due in the next ${p.deadline_days} day(s), once a day.`} />
+        <p className="text-[12px] text-muted">
+          If a briefing or deadline monitor is on in <a href="/proactive" className="text-accent hover:underline">Proactive</a>, it sends these instead, so you never get both. Quiet hours hold all of them.
+        </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <TextField label="Briefing time" type="time" value={p.briefing_time} onChange={(e) => setP({ ...p, briefing_time: e.target.value })} onBlur={() => save({ briefing_time: p.briefing_time })} />
           <label className="text-[13px] font-medium text-ink-2">
