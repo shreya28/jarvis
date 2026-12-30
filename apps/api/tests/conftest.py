@@ -9,6 +9,7 @@ import sys
 import tempfile
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -98,15 +99,39 @@ def _truncate(url: str) -> None:
     engine.dispose()
 
 
+SHUTDOWN_LIMIT = 60.0
+
+
+async def _shutdown(lifespan: Any) -> None:
+    """Leave the app's lifespan; if shutdown hangs, print what every task is waiting on and fail."""
+    current = asyncio.current_task()
+    exit_task = asyncio.ensure_future(lifespan.__aexit__(None, None, None))
+    done, _ = await asyncio.wait({exit_task}, timeout=SHUTDOWN_LIMIT)
+    if done:
+        exit_task.result()
+        return
+    print(f"\nApp shutdown did not finish in {SHUTDOWN_LIMIT:.0f} s. Pending tasks:", file=sys.stderr)
+    for task in asyncio.all_tasks():
+        if task is not current:
+            print(f"--- {task.get_name()}: {task.get_coro()!r}", file=sys.stderr)
+            task.print_stack(file=sys.stderr)
+    exit_task.cancel()
+    raise AssertionError("App shutdown hung (stacks above).")
+
+
 @pytest.fixture
 async def app(settings: Settings, migrated_db: str) -> AsyncIterator[FastAPI]:
     _truncate(migrated_db)
     reset_breakers()
     application = create_app(settings)
-    async with application.router.lifespan_context(application):
+    lifespan = application.router.lifespan_context(application)
+    await lifespan.__aenter__()
+    try:
         redis: Redis = application.state.redis
         await redis.flushdb()
         yield application
+    finally:
+        await _shutdown(lifespan)
 
 
 @pytest.fixture
