@@ -52,11 +52,14 @@ test("adds monitors switched off, runs one on demand and respects data access", 
   await expect(page.getByText("Needs data access to Websites.")).toHaveCount(0);
   await expectAccessible(page);
 
-  // Clean up: nothing keeps running after the test.
-  for (const m of await (await page.request.get("/api/v1/proactive/monitors", { headers: h })).json()) {
-    await page.request.delete(`/api/v1/proactive/monitors/${m.id}`, { headers: h });
+  // Clean up: nothing keeps running after the test. The page has refreshed its session since, so get a new token.
+  const h2 = await auth(page);
+  const left = await page.request.get("/api/v1/proactive/monitors", { headers: h2 });
+  expect(left.ok()).toBe(true);
+  for (const m of (await left.json()) as { id: string }[]) {
+    expect((await page.request.delete(`/api/v1/proactive/monitors/${m.id}`, { headers: h2 })).ok()).toBe(true);
   }
-  await page.request.patch("/api/v1/proactive/prefs", { headers: h, data: { sources: { web: false } } });
-  await page.request.delete(`/api/v1/productivity/tasks/${(await task.json()).id}`, { headers: h });
+  await page.request.patch("/api/v1/proactive/prefs", { headers: h2, data: { sources: { web: false } } });
+  await page.request.delete(`/api/v1/productivity/tasks/${(await task.json()).id}`, { headers: h2 });
   expect(consoleErrors).toEqual([]);
 });
