@@ -61,9 +61,11 @@ def configure(settings: Settings) -> None:
         )
         apps.append("testpad")
     old = _state
+    _browser = old.browser if old else BrowserManager(headless=not settings.computer_browser_headed)
+    _browser.allow_local = settings.computer_browser_allow_local
     _state = _State(
         settings=settings,
-        browser=old.browser if old else BrowserManager(headless=not settings.computer_browser_headed),
+        browser=_browser,
         desktop=old.desktop if old else DesktopManager(),
         apps=apps,
         extra_apps=extra,

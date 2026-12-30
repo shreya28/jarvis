@@ -557,3 +557,25 @@ async def test_checkpoint_16_research_agent_writes_a_cited_report(
     assert "[4]" not in body and "[1]" in body
     docx = await client.get(f"{R}/reports/{rid}/export?format=docx", headers=h)
     assert docx.status_code == 200 and "Harvesting cut use [1]" in docs.extract("r.docx", docx.content).text
+
+
+def test_the_connected_address_is_checked_too() -> None:
+    """Phase 19 audit: a name that resolves to a public address for the check and to a local one for the
+    connection (DNS rebinding) is refused before any of the body is read."""
+
+    class _Stream:
+        def __init__(self, ip: str) -> None:
+            self.ip = ip
+
+        def get_extra_info(self, name: str) -> Any:
+            return (self.ip, 80) if name == "server_addr" else None
+
+    settings = _test_settings(research_fetch_loopback=False)
+    for ip in ("127.0.0.1", "192.168.1.10", "169.254.169.254"):
+        r = httpx.Response(200, extensions={"network_stream": _Stream(ip)})
+        with pytest.raises(sources.SourceError, match="private or local"):
+            sources._check_peer(r, settings)
+    sources._check_peer(
+        httpx.Response(200, extensions={"network_stream": _Stream("93.184.216.34")}), settings
+    )
+    sources._check_peer(httpx.Response(200), settings)  # no stream info (e.g. a mocked transport): allowed

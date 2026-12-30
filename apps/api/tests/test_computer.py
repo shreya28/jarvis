@@ -100,7 +100,9 @@ async def capp(app_factory: Any, migrated_db: str, tmp_path: Path) -> AsyncItera
     """The app with the test window allowed and screenshots in a throwaway folder."""
     _truncate(migrated_db)
     reset_breakers()
-    application: FastAPI = app_factory(computer_test_app=True, computer_data_dir=tmp_path / "computer")
+    application: FastAPI = app_factory(
+        computer_test_app=True, computer_browser_allow_local=True, computer_data_dir=tmp_path / "computer"
+    )
     async with application.router.lifespan_context(application):
         await application.state.redis.flushdb()
         yield application
@@ -136,13 +138,14 @@ async def call(
     actor: str = "browser",
     level: int = 2,
 ) -> dict[str, Any]:
-    """Run a computer tool as the gateway would after clearing it at `level`."""
+    """Run a computer tool as the gateway would after assessing it and clearing it at `level` (so `_` keys
+    such as an approved element's label are passed through, as the gateway binds them)."""
     async with app.state.db.sessionmaker() as s:
         ctx = ToolContext(session=s, user_id=user_id, timezone="Asia/Kolkata", actor=actor)
         from jarvis.modules.agents.orchestrator import runner_config
 
         ctx.workspace = runner_config(app.state.settings)
-        ok, result = await run_tool(ctx, tool, json.dumps(args), cleared_level=level)
+        ok, result = await run_tool(ctx, tool, json.dumps(args), cleared_level=level, assessed=True)
         assert ok, result
         return result
 
@@ -700,3 +703,33 @@ def local_models_c(monkeypatch: pytest.MonkeyPatch) -> None:
         return ["granite-test"]
 
     monkeypatch.setattr(agents_router, "ollama_chat_models", fake)
+
+
+def test_only_public_addresses_count_as_public() -> None:
+    """Phase 19 audit: the Browser Agent may not reach this computer, the home network or cloud metadata."""
+    for ip in (
+        "127.0.0.1",
+        "10.0.0.5",
+        "192.168.1.1",
+        "172.16.0.9",
+        "169.254.169.254",
+        "::1",
+        "fe80::1",
+        "::ffff:127.0.0.1",
+        "0.0.0.0",  # noqa: S104 - an address checked, not bound
+        "100.64.0.1",
+        "224.0.0.1",
+        "not-an-ip",
+    ):
+        assert not policy.public_ip(ip), ip
+    for ip in ("93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"):
+        assert policy.public_ip(ip), ip
+
+
+async def test_browser_refuses_local_addresses_unless_tests_allow_them() -> None:
+    from jarvis.modules.computer.browser import host_is_public
+
+    assert not await host_is_public("localhost")
+    assert not await host_is_public("127.0.0.1")
+    assert not await host_is_public("")
+    assert not await host_is_public("no-such-host.invalid")

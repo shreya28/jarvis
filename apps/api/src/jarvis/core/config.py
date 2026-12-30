@@ -26,7 +26,7 @@ def _find_env_file() -> Path | None:
 
 ENV_FILE = _find_env_file()
 
-__version__ = "0.18.0"
+__version__ = "0.19.0"
 
 
 PIPER_VOICE = r"^[a-z]{2}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$"
@@ -115,6 +115,8 @@ class Settings(BaseSettings):
     computer_idle_minutes: int = Field(default=10, ge=1, le=240, alias="JARVIS_COMPUTER_IDLE_MINUTES")
     # TEST ONLY: adds the "testpad" window (tests/fixtures/testpad.ps1) to the apps. Refused outside tests.
     computer_test_app: bool = Field(default=False, alias="JARVIS_COMPUTER_TEST_APP")
+    # TEST ONLY: let the Browser Agent open pages on this computer (tests serve their pages on 127.0.0.1).
+    computer_browser_allow_local: bool = Field(default=False, alias="JARVIS_COMPUTER_BROWSER_ALLOW_LOCAL")
 
     # ---- Gmail (Phase 11, ADR 0012). Needs the owner's own Google OAuth client; empty = not configured. ----
     google_client_id: str = Field(default="", alias="JARVIS_GOOGLE_CLIENT_ID")
@@ -260,6 +262,10 @@ class Settings(BaseSettings):
             raise ValueError("JARVIS_VOICE_FAKE is for automated tests only (needs JARVIS_ENV=test)")
         if self.computer_test_app and self.env is not Environment.TEST:
             raise ValueError("JARVIS_COMPUTER_TEST_APP is for automated tests only (needs JARVIS_ENV=test)")
+        if self.computer_browser_allow_local and self.env is not Environment.TEST:
+            raise ValueError(
+                "JARVIS_COMPUTER_BROWSER_ALLOW_LOCAL is for automated tests only (needs JARVIS_ENV=test)"
+            )
         google_defaults = {
             "google_auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
             "google_token_url": "https://oauth2.googleapis.com/token",

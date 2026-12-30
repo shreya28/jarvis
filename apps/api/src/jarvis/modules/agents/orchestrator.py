@@ -610,12 +610,12 @@ def _gateway_runner(
             },
         )
         try:
-            return await _run_authorized(name, raw_args, args, decision)
+            return await _run_authorized(name, raw_args, args, decision, assessed is not None)
         finally:
             trace_span.end()
 
     async def _run_authorized(
-        name: str, raw_args: str, args: dict[str, Any], decision: gateway.Decision
+        name: str, raw_args: str, args: dict[str, Any], decision: gateway.Decision, assessed: bool
     ) -> tuple[bool, dict[str, Any]]:
         digest = gateway.args_hash(name, args)
         if decision.outcome != "deny" and decision.level >= 2:
@@ -671,7 +671,7 @@ def _gateway_runner(
                 },
             )
         else:
-            ok, result = await run_tool(ctx, name, raw_args, cleared_level=decision.level)
+            ok, result = await run_tool(ctx, name, raw_args, cleared_level=decision.level, assessed=assessed)
         record["ok"] = ok and "error" not in result
         step.tool_calls = [*step.tool_calls, record]
         await session.commit()

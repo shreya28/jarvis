@@ -6,6 +6,7 @@ about it), what may never be typed, which keys may be pressed and which apps may
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -44,6 +45,24 @@ def check_url(raw: str) -> str:
     if parts.username or parts.password:
         raise PolicyError("Web addresses with a user name or password in them are not allowed.")
     return url
+
+
+LOCAL_REFUSED = (
+    "The browser opens public web pages only. Addresses on this computer or your home or office network "
+    "(localhost, 192.168.x.x, 10.x.x.x and the like) are blocked."
+)
+
+
+def public_ip(ip: str) -> bool:
+    """True for an address on the public internet: not loopback, private, link-local (cloud metadata),
+    multicast or reserved."""
+    try:
+        addr = ipaddress.ip_address(ip.split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return addr.is_global and not addr.is_multicast
 
 
 # ---------------------------------------------------------------------------------------------- clicks

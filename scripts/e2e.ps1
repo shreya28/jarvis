@@ -41,6 +41,7 @@ $env:XAI_API_KEY = ""
 $env:JARVIS_DEFAULT_MODEL = ""
 # Scripted voice engines (test-only; the API refuses this outside JARVIS_ENV=test).
 $env:JARVIS_VOICE_FAKE = "true"
+$env:JARVIS_COMPUTER_BROWSER_ALLOW_LOCAL = "true"
 # Offline hash embeddings for memory search (test-only, refused outside JARVIS_ENV=test).
 $env:JARVIS_EMBED_FAKE = "true"
 # Gmail (Phase 11): a local stand-in for Google on 11510 with an invented inbox (test-only: the API refuses
@@ -135,7 +136,7 @@ finally {
     # stopping only the launcher would leave the web server running on 3040 with a stale build).
     foreach ($p in $started) { if ($p -and -not $p.HasExited) { taskkill /PID $p.Id /T /F 2>$null | Out-Null } }
     Remove-Item Env:E2E_PASSWORD -ErrorAction SilentlyContinue
-    foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL", "JARVIS_VOICE_FAKE", "JARVIS_EMBED_FAKE",
+    foreach ($v in "JARVIS_ENV", "OLLAMA_BASE_URL", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "XAI_API_KEY", "JARVIS_DEFAULT_MODEL", "JARVIS_VOICE_FAKE", "JARVIS_COMPUTER_BROWSER_ALLOW_LOCAL", "JARVIS_EMBED_FAKE",
         "JARVIS_GOOGLE_CLIENT_ID", "JARVIS_GOOGLE_CLIENT_SECRET", "JARVIS_GOOGLE_AUTH_URL", "JARVIS_GOOGLE_TOKEN_URL",
         "JARVIS_GOOGLE_REVOKE_URL", "JARVIS_GMAIL_API_URL", "JARVIS_GITHUB_APP_ID", "JARVIS_GITHUB_PRIVATE_KEY_PATH",
         "JARVIS_GITHUB_API_URL", "JARVIS_SWIGGY_MCP_URL", "JARVIS_SWIGGY_REDIRECT_URI", "JARVIS_GREENHOUSE_API_URL",

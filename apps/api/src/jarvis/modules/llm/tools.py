@@ -747,10 +747,14 @@ def parse_args(raw_args: str) -> dict[str, Any]:
 
 
 async def run_tool(
-    ctx: ToolContext, name: str, raw_args: str, *, cleared_level: int = 1
+    ctx: ToolContext, name: str, raw_args: str, *, cleared_level: int = 1, assessed: bool = False
 ) -> tuple[bool, dict[str, Any]]:
     """Run a tool. `cleared_level` is the highest level the caller is allowed to run: 1 for chat; the
-    gateway passes the tool's own level only after it has authorised (or the owner approved) the call."""
+    gateway passes the tool's own level only after it has authorised (or the owner approved) the call.
+
+    `assessed` says the caller already ran the tool's `assess` hook and authorised the level it judged (the
+    agent orchestrator, or an owner-approved action). Otherwise the hook runs here, so no path (chat, Forge)
+    can run a call whose real target needs a higher level than the caller cleared."""
     tool = TOOLS.get(name)
     if tool is None:
         return False, {"error": f"Unknown tool '{name}'"}
@@ -762,6 +766,19 @@ async def run_tool(
         args = parse_args(raw_args)
     except (json.JSONDecodeError, ValueError) as exc:
         return False, {"error": f"Invalid arguments: {exc}"}
+    if not assessed:
+        # Keys starting with "_" are bound by `assess` from the real target; a model may not supply them.
+        args = {k: v for k, v in args.items() if not k.startswith("_")}
+        if tool.assess is not None:
+            try:
+                level, args = await tool.assess(ctx, args)
+            except Exception as exc:
+                return False, {"error": f"Could not check this action: {type(exc).__name__}"}
+            if level > cleared_level:
+                return False, {
+                    "error": f"'{name}' needs the owner's approval for this target, so it must go through "
+                    "the permission gateway (an agent run), not run directly."
+                }
     ctx.cleared_level = cleared_level
     try:
         return True, await tool.fn(ctx, args)

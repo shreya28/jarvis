@@ -423,6 +423,16 @@ async def _check_host(url: str, settings: Settings) -> None:
             )
 
 
+def _check_peer(r: httpx.Response, settings: Settings) -> None:
+    """The name was checked before connecting, but it is resolved again to connect. Check the address
+    actually connected to, so a name that answers differently the second time (DNS rebinding) cannot make
+    JARVIS read a local or private service. Nothing of the body is read before this check."""
+    stream = r.extensions.get("network_stream")
+    peer = stream.get_extra_info("server_addr") if stream is not None else None
+    if isinstance(peer, tuple) and peer and not _allowed_ip(str(peer[0]), settings):
+        raise SourceError("That address is on a private or local network; JARVIS fetches public pages only.")
+
+
 async def robots_allow(url: str, settings: Settings) -> str:
     """'allowed' or 'no robots.txt'; raises if the site asks robots not to fetch the page."""
     u = urlparse(url)
@@ -465,6 +475,7 @@ async def fetch_page(settings: Settings, url: str) -> dict[str, Any]:
                     "Accept": "text/html,application/pdf,text/plain;q=0.9",
                 },
             ) as r:
+                _check_peer(r, settings)
                 if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
                     current = urljoin(current, r.headers["location"])
                     continue

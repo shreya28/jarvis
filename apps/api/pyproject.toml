@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-api"
-version = "0.18.0"
+version = "0.19.0"
 description = "JARVIS core API: modular monolith for the personal AI operating system."
 requires-python = ">=3.11"
 dependencies = [
@@ -94,6 +94,7 @@ asyncio_mode = "auto"
 markers = [
   "live: talks to a real local service (Ollama, Docker); skipped when it is not running",
   "fault: fault injection (cuts database/Redis connections, kills the API process)",
+  "perf: performance budgets (generous latency and burst limits; regression guards)",
 ]
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"

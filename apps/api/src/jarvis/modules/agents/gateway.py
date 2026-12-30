@@ -217,7 +217,7 @@ async def execute_approved(
         await session.commit()
         return False, approval.result
     ok, result = await run_tool(
-        ctx, approval.tool, json.dumps(approval.arguments), cleared_level=approval.level
+        ctx, approval.tool, json.dumps(approval.arguments), cleared_level=approval.level, assessed=True
     )
     approval = (await session.execute(select(Approval).where(Approval.id == approval_id))).scalar_one()
     approval.status = "executed" if ok and "error" not in result else "failed"

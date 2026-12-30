@@ -13,11 +13,12 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from jarvis.core.errors import JarvisError
 from jarvis.modules.computer import policy
 from jarvis.modules.computer import service as svc
-from jarvis.modules.computer.browser import BrowserUnavailable
+from jarvis.modules.computer.browser import BrowserUnavailable, host_is_public
 from jarvis.modules.computer.desktop import DesktopUnavailable
 from jarvis.modules.llm import tools as llm
 
@@ -166,7 +167,10 @@ def _element(info: dict[str, Any]) -> policy.Element:
 async def _browser_open(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
         url = policy.check_url(str(args.get("url", "")))
-        return await svc.state().browser.open(ctx.user_id, url)
+        browser = svc.state().browser
+        if not browser.allow_local and not await host_is_public(urlsplit(url).hostname or ""):
+            raise policy.PolicyError(policy.LOCAL_REFUSED)
+        return await browser.open(ctx.user_id, url)
 
     return await _act(
         ctx, "browser_open", "browser", 1, args, f"Open {policy.short(args.get('url'), 120)}", go

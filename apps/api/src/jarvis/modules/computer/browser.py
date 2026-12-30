@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import socket
 import sys
 import threading
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
+from urllib.parse import urlsplit
 
 from jarvis.core.logging import get_logger
 from jarvis.modules.computer import policy
@@ -164,11 +166,24 @@ class _Browser:
     console: list[str] = field(default_factory=list)
 
 
+async def host_is_public(host: str) -> bool:
+    """True only when every address the host name resolves to is public (see policy.public_ip)."""
+    if not host:
+        return False
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host.strip("[]"), None, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return False
+    return bool(infos) and all(policy.public_ip(str(info[4][0])) for info in infos)
+
+
 class BrowserManager:
     """One isolated browser per owner. Safe to call from the API's event loop."""
 
     def __init__(self, *, headless: bool = True) -> None:
         self.headless = headless
+        # Only automated tests turn this on (config refuses it elsewhere); read on every request.
+        self.allow_local = False
         self._worker: _Worker | None = None
         self._sessions: dict[uuid.UUID, _Browser] = {}
         self._lock = asyncio.Lock()
@@ -214,10 +229,25 @@ class BrowserManager:
             java_script_enabled=True,
             service_workers="block",
         )
+        # Every request the page makes (navigation, redirect, image, script, fetch) is checked: anything that
+        # resolves to this computer or a private network is aborted, so a page cannot steer the browser to
+        # local services, the router or cloud metadata.
+        await context.route("**/*", self._guard)
         context.set_default_timeout(ACTION_TIMEOUT_MS)
         context.set_default_navigation_timeout(NAV_TIMEOUT_MS)
         page = await context.new_page()
         return _Browser(pw, browser, context, page)
+
+    async def _guard(self, route: Any) -> None:
+        url = route.request.url
+        if self.allow_local or not url.startswith(("http://", "https://")):
+            await route.continue_()
+            return
+        if await host_is_public(urlsplit(url).hostname or ""):
+            await route.continue_()
+        else:
+            log.info("browser_local_request_blocked")
+            await route.abort("blockedbyclient")
 
     async def close(self, user_id: uuid.UUID, *, wait: bool = True) -> bool:
         """Close the owner's browser. The session is gone at once (no further action can use it); with
