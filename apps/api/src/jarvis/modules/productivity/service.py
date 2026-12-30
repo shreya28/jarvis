@@ -62,8 +62,8 @@ DEFAULT_PREFS: dict[str, Any] = {
 }
 NOT_CONFIGURED = (
     "Google Calendar uses the Google OAuth client you set up for Gmail: set JARVIS_GOOGLE_CLIENT_ID and "
-    "JARVIS_GOOGLE_CLIENT_SECRET in .env, add the calendar redirect URI to that client (README → "
-    "Productivity), "
+    "JARVIS_GOOGLE_CLIENT_SECRET in .env, add the calendar redirect URI to that client (docs/USER_GUIDE.md → "
+    "Using productivity), "
     "restart JARVIS, then connect on the Productivity page."
 )
 _SETTINGS: list[Settings] = []

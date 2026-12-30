@@ -38,7 +38,8 @@ UNTRUSTED = (
 NOT_CONFIGURED = (
     "GitHub needs your own GitHub App first: register it, install it on the repositories JARVIS may use, "
     "then "
-    "set JARVIS_GITHUB_APP_ID and JARVIS_GITHUB_PRIVATE_KEY_PATH in .env (README → Using GitHub) and restart."
+    "set JARVIS_GITHUB_APP_ID and JARVIS_GITHUB_PRIVATE_KEY_PATH in .env "
+    "(docs/USER_GUIDE.md → Using GitHub) and restart."
 )
 _REPO = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 _BRANCH = re.compile(r"^(?!/)(?!.*//)(?!.*\.\.)(?!.*@\{)(?!.*\.lock$)[A-Za-z0-9._/-]{1,200}(?<![/.])$")

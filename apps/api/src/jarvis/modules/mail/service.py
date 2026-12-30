@@ -66,7 +66,8 @@ class GmailFailed(JarvisError):
 
 NOT_CONFIGURED = (
     "Gmail needs your own Google OAuth client first: set JARVIS_GOOGLE_CLIENT_ID and "
-    "JARVIS_GOOGLE_CLIENT_SECRET in .env (README → Gmail), restart JARVIS, then connect on the Mail page."
+    "JARVIS_GOOGLE_CLIENT_SECRET in .env (docs/USER_GUIDE.md → Using Gmail), restart JARVIS, then connect "
+    "on the Mail page."
 )
 
 

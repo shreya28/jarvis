@@ -2,6 +2,21 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.19.0] — 2026-12-30
+
+### Security — Phase 19 (final audit)
+- Chat and Forge now apply each tool's `assess` hook. Before, chat ran every L1 tool without it, so `research_read_page` could fetch a link that no search or saved source produced, which needs L3 approval. Text injected into an email could have used this to send inbox details to another site. `run_tool` now refuses any call whose real target needs more than the caller cleared, and strips `_` keys a model tries to supply.
+- The Browser Agent refuses local and private addresses (`localhost`, `10.x`, `192.168.x`, link-local and cloud metadata). A request guard in Chromium aborts any request that resolves to one, including redirects and requests made by the page. `JARVIS_COMPUTER_BROWSER_ALLOW_LOCAL` lets the local test pages through, in tests only.
+- Research reading and website monitors check the address actually connected to, which closes a DNS-rebinding gap between the host check and the connection.
+
+### Added
+- Performance budget tests (`tests/test_performance.py`, marker `perf`).
+- Release documentation: [installation](docs/INSTALLATION.md), [configuration](docs/CONFIGURATION.md), [API reference](docs/API.md) generated from the OpenAPI schema ([openapi.json](docs/api/openapi.json)), [user guide](docs/USER_GUIDE.md), [known limitations](docs/KNOWN_LIMITATIONS.md), [testing report](docs/TESTING_REPORT.md) and [release notes](docs/RELEASE_NOTES.md).
+
+### Changed
+- [SECURITY.md](SECURITY.md) rewritten to describe the controls that exist, with the audit's findings and their status. [ARCHITECTURE.md](docs/ARCHITECTURE.md) updated from the Phase 0 baseline to the final architecture.
+- The README is shorter; the per-feature "Using …" sections moved to the user guide.
+
 ## [0.18.0] — 2026-12-29
 
 ### Added — Phase 18 (Proactive intelligence)
@@ -16,6 +31,11 @@ All notable changes. Format based on [Keep a Changelog](https://keepachangelog.c
 ### Changed
 - Productivity's daily briefing and deadline alerts step aside while the matching Proactive monitor is on.
 - Career `refresh_all` and Finance `check_alerts` accept options so monitors can refresh or alert without duplicate notifications.
+
+### Fixed
+- The workspace live-events listener (Phase 8) could hang app shutdown when it was cancelled inside redis-py's `pubsub.listen()`. This showed on CI as two 40-minute stalls. It now polls with a 1 s timeout, and stop waits at most 5 s.
+- Links inside text on the Productivity and Proactive pages are underlined (axe `link-in-text-block`).
+- Tests: app shutdown in the test fixture fails within 60 s and prints the stuck tasks' stacks, instead of stalling.
 
 ## [0.17.0] — 2026-12-28
 

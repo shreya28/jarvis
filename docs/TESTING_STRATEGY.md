@@ -59,11 +59,10 @@
 | Proactive monitors (API) | `tests/test_proactive.py` (real Postgres/Redis, local test website; Gmail sync, GitHub, career and finance calls replaced) | quiet-hours window and holding, schedule and backoff maths, single claim under concurrency, lapsed lease, background switch without replay, failure alert once, data access refusal and skipped runs, each kind's findings and de-duplication, website baseline/change/phrase, agent tool levels | Phase 18+ (live) |
 | Proactive page (browser) | `e2e/proactive.spec.ts` | monitor created off, run now finds an overdue task, history, website monitor locked until web access is granted | Phase 18+ (live) |
 | Workspace (browser) | scripted model server + real command runner | Checkpoint 8: document written and previewed, concurrent edit merged, agents write code and README, test run approved and passing, timeline and diff, terminal refuses chaining, sandboxed web preview reloads on change | Phase 8+ (live) |
-| Mobile | Jest + React Native Testing Library | Phase 17 |
-| Security | pip-audit, npm audit, gitleaks, auth/permission tests | every commit / nightly |
+| Security | pip-audit, npm audit, gitleaks, ruff security rules; auth, ownership and permission tests; Phase 19 regressions: chat cannot read an unknown page without approval, model-supplied `_` keys stripped, Browser Agent refuses local addresses, connected address re-checked (DNS rebinding) | every commit |
 | Recovery & fault injection | `tests/test_faults.py` (marker `fault`): TCP proxy cuts Postgres/Redis connections; a real API process is hard-killed mid-run and restarted. `tests/test_reliability.py`: resume, give-up, leases, interrupted approvals, breakers, jitter, spans | database outage → 503 and recovery without restart; agent run survives a DB outage; Redis outage degrades; killed API resumes the run without repeating its change; provider outage → breaker skips it | Phase 7+ (live) |
 | Memory benchmark | synthetic corpus, recall@k, temporal and contradiction cases | Phase 5+ |
-| Performance | k6 or locust smoke on chat and retrieval | Phase 7+ |
+| Performance | `tests/test_performance.py` (marker `perf`), in process against real Postgres and Redis | p95 budgets for the common reads and a write, and a burst of 20 concurrent requests; generous regression guards, measurements printed for the testing report | Phase 19+ |
 
 ## Running locally
 
@@ -77,3 +76,13 @@ cd apps/web; npm test; npm run build
 ```
 
 Or run everything with `scripts/test-all.ps1`.
+
+## Shutdown watchdog
+
+The test app fixture (`tests/conftest.py`) stops the app within 60 s or fails with every pending task's stack
+printed. It found the Phase 8 live-events listener hanging in redis-py's `pubsub.listen()` on CI (fixed in
+Phase 18) and turns any future hang into a readable failure instead of a 40-minute stall.
+
+## Results
+
+The latest measured results, per suite, are in [TESTING_REPORT.md](TESTING_REPORT.md).
