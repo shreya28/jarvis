@@ -24,6 +24,8 @@ log = get_logger(__name__)
 
 CHANNEL_PREFIX = "jarvis:ws:"
 QUEUE_SIZE = 500
+POLL_SECONDS = 1.0
+STOP_WAIT = 5.0
 
 
 class EventHub:
@@ -32,6 +34,7 @@ class EventHub:
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = defaultdict(set)
         self._redis: Redis | None = None
         self._listener: asyncio.Task[None] | None = None
+        self._generation = 0  # bumped by stop(); a listener from an older generation exits
         # presence: project -> socket id -> {"who": ..., "path": ...}
         self.presence: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
 
@@ -40,14 +43,19 @@ class EventHub:
         if self._listener is not None:
             return
         self._redis = Redis.from_url(redis_url, decode_responses=True, socket_connect_timeout=2)
-        self._listener = asyncio.create_task(self._listen(), name="workspace-events")
+        self._listener = asyncio.create_task(self._listen(self._generation), name="workspace-events")
 
     async def stop(self) -> None:
+        self._generation += 1
         if self._listener is not None:
-            self._listener.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await self._listener
-            self._listener = None
+            listener, self._listener = self._listener, None
+            listener.cancel()
+            # A task cancelled inside a Redis read can stay stuck there; the listener also sees
+            # the new generation within a second, and shutdown never waits more than a few seconds for it.
+            await asyncio.wait({listener}, timeout=STOP_WAIT)
+            if listener.done() and not listener.cancelled():
+                with contextlib.suppress(Exception):
+                    listener.result()
         if self._redis is not None:
             with contextlib.suppress(Exception):
                 await self._redis.aclose()
@@ -82,15 +90,21 @@ class EventHub:
         except (RedisError, OSError):
             log.warning("workspace_event_publish_failed", project_id=key)
 
-    async def _listen(self) -> None:
+    def _current(self, generation: int) -> bool:
+        return generation == self._generation
+
+    async def _listen(self, generation: int) -> None:
         delay = 1.0
-        while self._redis is not None:
+        while self._redis is not None and self._current(generation):
+            pubsub = self._redis.pubsub()
             try:
-                pubsub = self._redis.pubsub()
                 await pubsub.psubscribe(CHANNEL_PREFIX + "*")
                 delay = 1.0
-                async for message in pubsub.listen():
-                    if message.get("type") != "pmessage":
+                # Poll with a timeout rather than `pubsub.listen()`: a task cancelled while blocked in
+                # listen() can hang (it held up app shutdown in CI), and the poll also notices stop().
+                while self._current(generation):
+                    message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=POLL_SECONDS)
+                    if message is None or message.get("type") != "pmessage":
                         continue
                     try:
                         data = json.loads(message["data"])
@@ -102,9 +116,14 @@ class EventHub:
             except asyncio.CancelledError:
                 raise
             except (RedisError, OSError):
+                if not self._current(generation):
+                    return
                 log.warning("workspace_event_listener_reconnecting", retry_in=delay)
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 30.0)
+            finally:
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(pubsub.aclose(), STOP_WAIT)
 
 
 _hub = EventHub()
