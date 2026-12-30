@@ -57,13 +57,22 @@ Productivity's own briefing and deadline alerts step aside so you never get both
 | API `tests/test_proactive.py` | 15 | 15 | 0 | real Postgres and Redis; a local test website; Gmail, GitHub, career and finance calls replaced where they would reach outside |
 | API `test_productivity.py` (with the proactive file) | 30 together | 30 | 0 | automations hold for quiet hours and step aside |
 | API `test_agents.py`, `test_finance.py`, `test_career.py` | 58 | 58 | 0 | chat tool list, changed `check_alerts` / `refresh_all` signatures |
-| API full suite | — | — | — | not run locally (memory); CI is the full-suite evidence |
+| API tests before `test_platform_api` (local) | 307 | 307 | 0 | the run that had hung on CI; no hang locally |
+| API full suite (CI run 52688675619) | 477 | 469 | 0 | 8 skipped (live checks) |
 | API ruff / format / mypy strict | 158 files | clean | 0 | |
 | Web Vitest | 128 | 128 | 0 | adds `proactive.test.ts` |
 | Web `tsc`, ESLint | | clean | 0 | |
-| Web E2E `e2e/proactive.spec.ts` | 1 | CI | | not run locally |
+| Web E2E (CI run 52688675619) | 109 | 99 | 0 | 10 skipped (desktop-only / mobile-skipped); `proactive.spec.ts` passed on desktop |
+| **CI run 52688675619** (commit 3075c96) | 7 jobs | 7 | 0 | API, web, E2E, mobile, Android build, desktop shell, secret scan |
 
-CI results are recorded in [MASTER_PROGRESS](MASTER_PROGRESS.md) after the push.
+## Defects found during the checkpoint
+
+| Defect | Fix |
+|---|---|
+| CI's API job stalled for 40 min twice in an app-fixture teardown (passed locally) | A 60 s shutdown watchdog in the test fixture printed the stuck task: the workspace live-events listener (Phase 8) was cancelled inside redis-py's `pubsub.listen()` and never finished. It now polls `get_message()` with a 1 s timeout, exits when `stop()` moves to a new generation, always closes its pubsub, and `stop()` waits at most 5 s. Two CI runs since (52687058486, 52688675619): no stall. |
+| Proactive sweeper not slowed in tests like the others | test settings set `proactive_sweep_seconds` to 3600; tests call the scheduler directly |
+| axe `link-in-text-block` on Productivity and Proactive (6 E2E checks) | in-text links underlined |
+| E2E clean-up used a stale access token | fetches a fresh one and checks each response |
 
 ## Known issues and limits
 

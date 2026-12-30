@@ -40,11 +40,15 @@ _Last updated: 2026-12-29_
 |---|---|---|---|---|
 | API `test_proactive.py` | 15 | 15 | 0 | 0 |
 | API productivity, agents, finance, career (touched by Phase 18) | 73 | 73 | 0 | 0 |
-| API full suite (local) | — | not run (memory) | — | — |
+| API tests before `test_platform_api` (local, 2026-12-30) | 307 | 307 | 0 | 0 |
+| API full suite (CI) | 477 | 469 | 0 | 8 (live checks) |
+| E2E (CI, full suite) | 109 | 99 | 0 | 10 (desktop-only / mobile-skipped flows); new proactive test passed |
 | Web (vitest) | 128 | 128 | 0 | 0 |
 | Web tsc · eslint | 2 | 2 | 0 | 0 |
 | ruff · ruff format · mypy strict | 158 files | clean | 0 | 0 |
-| CI | pending | | | |
+| CI (GitHub Actions run 52688675619, commit 3075c96) | 7 jobs | 7 | 0 | 0 |
+
+Found and fixed on the way: the workspace live-events listener (Phase 8) could hang app shutdown when cancelled inside redis-py's `pubsub.listen()` (seen as a 40-minute CI stall twice); it now polls with a timeout and stop() waits at most 5 s. Test app shutdown now fails within 60 s with task stacks instead of stalling. In-text links on Productivity and Proactive are underlined (axe link-in-text-block).
 
 ### Phase 17 runs
 
