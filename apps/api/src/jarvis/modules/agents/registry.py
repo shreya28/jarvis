@@ -461,7 +461,7 @@ for _spec in (
             "research_read_document",
             "research_save_document",
         ),
-        max_level=2,
+        max_level=3,  # saving a procedure after reading outside text needs the owner's approval
         max_tool_rounds=6,
         keywords=("write", "draft", "document", "letter", "outline", "notes", "plan for", "agenda"),
     ),

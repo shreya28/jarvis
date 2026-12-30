@@ -29,8 +29,7 @@ remain.
 | High: Browser Agent could open localhost, LAN and cloud-metadata addresses | `browser_open` refuses non-public hosts; a Chromium `context.route` guard aborts every request that resolves to a non-public address; `JARVIS_COMPUTER_BROWSER_ALLOW_LOCAL` (test only) for the local test pages | `test_only_public_addresses_count_as_public`, `test_browser_refuses_local_addresses_unless_tests_allow_them`; the 25 computer tests still pass with the guard on |
 | Medium: DNS rebinding between the host check and the connection in `fetch_page` | the connected peer address is checked before the body is read | `test_the_connected_address_is_checked_too` |
 
-Open (documented in SECURITY.md and KNOWN_LIMITATIONS.md): command approval does not list files changed at L2
-just before; injected text could be saved as a memory or procedure at L2; desktop clicks are a flat L2.
+The three remaining medium findings were fixed the same day in v0.19.1 (see the follow-up below).
 
 ## Files changed
 
@@ -77,7 +76,15 @@ now says so (`assessed=True`), and the tools' own element checks are what they v
 
 See [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md). In short: Gmail, Calendar, GitHub and Swiggy have run
 only against stand-ins; LinkedIn, bank connections, Blinkit and iOS are blocked; three medium security findings
-are open; the phone app has run only on an emulator; the default 3B local model limits quality.
+were fixed in v0.19.1; the phone app has run only on an emulator; the default 3B local model limits quality.
+
+## Follow-up: v0.19.1 (2026-12-30)
+
+| Finding | Fix | Tests (`tests/test_audit_followups.py` unless noted) |
+|---|---|---|
+| Medium: command approval did not list files agents changed at L2 just before | `run_command` and `computer_run_command` assess the files agents changed since the last command (path and version), show them in the approval and bind them; a change after the check refuses the command | `test_a_command_approval_covers_the_files_agents_changed`; `test_agents_build_and_test_code_in_a_project` (test_workspace) checks the approval names `calc.py` and `test_calc.py` |
+| Medium: injected text could be saved as a memory or procedure at L2 | `remember` and `save_procedure` become L3 once the run used any tool not on the owner-only list; the approval names that tool | `test_saving_memory_after_outside_text_needs_approval` (both tools) |
+| Medium: desktop clicks and typing were a flat L2 | clicks judged on the control's name (`press_level`), name bound and re-checked when acting; Enter is L3 | `test_desktop_clicks_are_judged_on_the_control`, `test_desktop_enter_needs_approval`; `test_desktop_controls_only_its_own_window` (test_computer, real window) presses a Send button |
 
 ## Checkpoint
 

@@ -1,4 +1,4 @@
-# JARVIS API reference (v0.19.0)
+# JARVIS API reference (v0.19.1)
 
 The API is a FastAPI application on `http://127.0.0.1:8040`, versioned under `/api/v1`. The web app reaches it through
 its own `/api/v1` proxy, so the browser never needs CORS. This page lists every operation; the full machine-readable

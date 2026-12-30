@@ -6,7 +6,7 @@ _Last updated: 2026-12-30_
 |---|---|
 | Current phase | **All 19 phases complete** (v0.19.0 released for personal use; not declared production-ready for other users) |
 | Current milestone | — |
-| Completed phases | Phase 0 – Phase 19 (Phase 19: final audit, no critical defects open, three medium security findings documented; Phase 18: email and GitHub monitors tested only against stand-ins until Gmail and your GitHub App are connected; Phase 17: Android built and tested on an emulator, not yet on a physical phone; iOS blocked without macOS; Gmail and Google Calendar wait for your Google OAuth client and consent; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in; Career's LinkedIn API is blocked; research works without accounts, general web search needs your Brave key) |
+| Completed phases | Phase 0 – Phase 19 (Phase 19: final audit, no critical defects open, all audit findings fixed by v0.19.1; Phase 18: email and GitHub monitors tested only against stand-ins until Gmail and your GitHub App are connected; Phase 17: Android built and tested on an emulator, not yet on a physical phone; iOS blocked without macOS; Gmail and Google Calendar wait for your Google OAuth client and consent; GitHub waits for your GitHub App; Finance tested on synthetic statements only; Shopping waits for your Swiggy sign-in; Career's LinkedIn API is blocked; research works without accounts, general web search needs your Brave key) |
 | Repository | https://github.com/shreya28/jarvis (private) · local `C:\Users\nsudh\ClaudeProjects\JARVIS` |
 
 ## Phase status
@@ -32,7 +32,7 @@ _Last updated: 2026-12-30_
 | 16 | Research, documents, productivity | ✅ Complete · Calendar waits for your consent | [PHASE_16](PHASE_16.md) · paper search on OpenAlex and arXiv (OpenAlex and Crossref verified live), web search with your Brave key or Wikipedia (`JARVIS_CONTACT`); sources with attribution, word-for-word findings, comparison, gaps, APA/IEEE/BibTeX; model reports labelled AI interpretation with citations and quotes checked; DOCX/XLSX/PPTX/PDF/HTML/Markdown in and out; Google Calendar (own consent, guests emailed only by choice), tasks, reminders, deadlines, email tasks, scheduling, counted briefings; automations off until you turn them on and local only; **Calendar tested only against a stand-in** |
 | 17 | Mobile companions | ✅ Android built and tested · ⛔ iOS blocked (needs macOS) | [PHASE_17](PHASE_17.md) · Expo app for Android and iOS on the shared API; pairing with a one-time code, device sessions with rotation and removal, Keystore-held token, chat with streaming, voice, local notifications, tasks, memory, projects, agent runs and approvals, continuity; release APK builds (debug-signed, 12 permissions); smoke-tested on an Android 15 emulator; no remote push |
 | 18 | Proactive intelligence | ✅ Complete | [PHASE_18](PHASE_18.md) · nine monitor kinds (briefing, email, GitHub, projects, deadlines, internships, budget, task follow-ups, websites), all created switched off; per-source data access off by default; frequency, notify-or-page-only delivery, background switch, quiet hours that hold notifications; one lease-based scheduler with backoff; agents may only propose monitors (L3, created off); **email and GitHub monitors tested only against stand-ins** |
-| 19 | Final audit & release | ✅ Complete | [PHASE_19](PHASE_19.md) · security audit (0 critical; 2 high and 1 medium fixed with tests; 3 medium documented), performance tests, full matrix green on CI, live checks local; installation, configuration, API, user guide, security, testing report, known limitations and release notes |
+| 19 | Final audit & release | ✅ Complete | [PHASE_19](PHASE_19.md) · security audit (0 critical; 2 high and 4 medium, all fixed with tests: 3 in v0.19.0, 3 in v0.19.1), performance tests, full matrix green on CI, live checks local; installation, configuration, API, user guide, security, testing report, known limitations and release notes |
 
 ## Test totals (latest runs, 2026-12-30, Phase 19)
 
@@ -84,7 +84,6 @@ Found and fixed on the way: the workspace live-events listener (Phase 8) could h
 
 ## Known defects
 
-- Security (Phase 19 audit, medium, open): command approval does not list files an agent changed at L2 just before; injected text could be saved as a memory or procedure at L2; desktop clicks and typing are a flat L2. See [SECURITY.md](../../SECURITY.md) and [KNOWN_LIMITATIONS.md](../KNOWN_LIMITATIONS.md).
 
 - Proactive: email and GitHub monitors tested only against stand-ins; monitors run only while the API runs; website monitoring reads visible text only (no JavaScript rendering). See [PHASE_18](PHASE_18.md).
 - Mobile: tested on an Android 15 emulator only (voice, notifications, biometric lock and approvals not exercised on a device); iOS is not built (no macOS); no remote push (needs your Firebase/Apple accounts); Wi-Fi use needs HTTPS in front of the API. See [PHASE_17](PHASE_17.md).

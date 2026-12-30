@@ -522,6 +522,8 @@ async def test_agents_build_and_test_code_in_a_project(
     pending = [a for a in approvals if a["status"] == "pending"]
     assert len(pending) == 1 and pending[0]["tool"] == "run_command"
     assert "pytest -q" in pending[0]["summary"]
+    # The approval shows (and is bound to) the files the agents changed that the command will run.
+    assert "calc.py" in pending[0]["summary"] and "test_calc.py" in pending[0]["summary"]
     assert (await client.get(f"{W}/projects/{pid}/commands", headers=h)).json() == []
 
     r = await client.post(f"/api/v1/approvals/{pending[0]['id']}/approve", headers=h, json={})

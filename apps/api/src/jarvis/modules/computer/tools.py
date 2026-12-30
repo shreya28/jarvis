@@ -11,6 +11,7 @@ the arguments, so an approval shows and is bound to exactly what will be pressed
 from __future__ import annotations
 
 import dataclasses
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 from urllib.parse import urlsplit
@@ -334,11 +335,55 @@ async def _desktop_observe(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[s
     return await _act(ctx, "desktop_observe", "desktop", 1, args, "Look at the window", go)
 
 
+def _control(info: dict[str, str]) -> policy.Element:
+    return policy.Element(label=info.get("label", ""), role=info.get("type", ""))
+
+
+async def _desktop_describe(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str, str] | None:
+    try:
+        return await svc.state().desktop.describe(ctx.user_id, _handle(args), _ref(args))
+    except (policy.PolicyError, DesktopUnavailable, ValueError, TypeError):
+        return None
+
+
+async def _desktop_press_assess(ctx: llm.ToolContext, args: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Clicks in an app are judged on the control itself, like browser buttons: “Send”, “Delete” or “Pay”
+    need approval (security audit, Phase 19 follow-up). The control's name is bound into the approval."""
+    info = await _desktop_describe(ctx, args)
+    if info is None:
+        return 2, args
+    level, _ = policy.press_level(_control(info))
+    return level, {**args, "_label": info.get("label", "")}
+
+
+async def _desktop_type_assess(ctx: llm.ToolContext, args: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    info = await _desktop_describe(ctx, args)
+    return 2, ({**args, "_label": info.get("label", "")} if info is not None else args)
+
+
+async def _desktop_target(ctx: llm.ToolContext, args: dict[str, Any], *, pressing: bool) -> None:
+    """At the moment of acting: the control must still be the one assessed, and no riskier than cleared."""
+    info = await svc.state().desktop.describe(ctx.user_id, _handle(args), _ref(args))
+    if info is None:
+        raise policy.PolicyError(f"There is no control {args.get('ref')} in that window; observe it again.")
+    if "_label" in args and str(args["_label"]) != info.get("label", ""):
+        raise policy.PolicyError(
+            f"The window changed: control {args.get('ref')} is now “{info.get('label', '')}”, not "
+            f"“{args['_label']}”. Observe again."
+        )
+    if pressing:
+        level, why = policy.press_level(_control(info))
+        if level > ctx.cleared_level:
+            raise policy.PolicyError(f"Needs the owner's approval first: {why}.")
+
+
 async def _desktop_click(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
+        await _desktop_target(ctx, args, pressing=True)
         return await svc.state().desktop.click(ctx.user_id, _handle(args), _ref(args))
 
-    return await _act(ctx, "desktop_click", "desktop", 2, args, f"Press control {args.get('ref')}", go)
+    label = args.get("_label") or f"control {args.get('ref')}"
+    return await _act(ctx, "desktop_click", "desktop", ctx.cleared_level, args, f"Press “{label}”", go)
 
 
 async def _desktop_type(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -347,6 +392,7 @@ async def _desktop_type(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str,
     async def go() -> dict[str, Any]:
         if not isinstance(text, str):
             raise policy.PolicyError("text must be the text to put in the control.")
+        await _desktop_target(ctx, args, pressing=False)
         return await svc.state().desktop.type(ctx.user_id, _handle(args), _ref(args), text)
 
     return await _act(ctx, "desktop_type", "desktop", 2, args, f"Type into control {args.get('ref')}", go)
@@ -355,10 +401,20 @@ async def _desktop_type(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str,
 async def _desktop_keys(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
         keys = policy.check_keys(str(args.get("keys", "")))
+        if keys == ("enter",) and ctx.cleared_level < 3:
+            raise policy.PolicyError(
+                "Pressing Enter in an app may send or submit something; it needs approval."
+            )
         return await svc.state().desktop.keys(ctx.user_id, _handle(args), keys)
 
     return await _act(
-        ctx, "desktop_keys", "desktop", 2, args, f"Press {policy.short(args.get('keys'), 40)}", go
+        ctx,
+        "desktop_keys",
+        "desktop",
+        ctx.cleared_level,
+        args,
+        f"Press {policy.short(args.get('keys'), 40)}",
+        go,
     )
 
 
@@ -370,6 +426,12 @@ async def _desktop_close(ctx: llm.ToolContext, args: dict[str, Any]) -> dict[str
 
 
 # ---------------------------------------------------------------------------- files and commands
+
+
+async def _computer_project(ctx: llm.ToolContext) -> uuid.UUID | None:
+    project_id: uuid.UUID = await svc.computer_project(ctx.session, ctx.user_id)
+    await ctx.session.commit()
+    return project_id
 
 
 def _in_computer_folder(
@@ -492,7 +554,8 @@ def computer_tools() -> list[llm.Tool]:
             },
             2,
             _desktop_click,
-            summarize=lambda a: f"Press control {a.get('ref')} in the window",
+            summarize=lambda a: f"Press “{policy.short(a.get('_label') or a.get('ref'), 80)}” in the window",
+            assess=_desktop_press_assess,
         ),
         llm.Tool(
             "desktop_type",
@@ -504,7 +567,11 @@ def computer_tools() -> list[llm.Tool]:
             },
             2,
             _desktop_type,
-            summarize=lambda a: f"Type “{policy.short(a.get('text'), 60)}” into control {a.get('ref')}",
+            summarize=lambda a: (
+                f"Type “{policy.short(a.get('text'), 60)}” into "
+                f"“{policy.short(a.get('_label') or a.get('ref'), 60)}”"
+            ),
+            assess=_desktop_type_assess,
         ),
         llm.Tool(
             "desktop_keys",
@@ -517,6 +584,7 @@ def computer_tools() -> list[llm.Tool]:
             2,
             _desktop_keys,
             summarize=lambda a: f"Press {policy.short(a.get('keys'), 40)} in the window",
+            assess=_keys_assess,
         ),
         llm.Tool(
             "desktop_close",
@@ -567,6 +635,7 @@ def computer_tools() -> list[llm.Tool]:
             {"type": "object", "properties": {"command": _TEXT, "expect": _EXPECT}, "required": ["command"]},
             3,
             _in_computer_folder("computer_run_command", 3, "command", llm._run_command),
-            summarize=lambda a: f"Run “{policy.short(a.get('command'), 200)}” in the computer folder",
+            summarize=lambda a: llm.command_summary(a, "in the computer folder"),
+            assess=llm.command_assess(_computer_project),
         ),
     ]

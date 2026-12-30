@@ -1,7 +1,7 @@
 # Security
 
 JARVIS holds a person's mail, code, calendar, money records and memories, and its agents can act. This page
-describes the controls that exist in v0.19.0, how they were checked, and what is still open. Known gaps are
+describes the controls that exist in v0.19.1, how they were checked, and what is still open. Known gaps are
 also listed in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 
 ## Principles
@@ -83,7 +83,8 @@ Every tool an agent calls goes through one gateway with four levels:
 - Commands run without a shell, from an allow-list, with a timeout, inside the project folder. **This is not a
   sandbox**: an approved command runs with the owner's Windows account, and the UI says so.
 - The web preview is served with a sandbox CSP; the PDF renderer runs offline with JavaScript off.
-- The Desktop Agent opens only allow-listed apps and controls only the windows it opened. It never types
+- The Desktop Agent opens only allow-listed apps and controls only the windows it opened. Its clicks are judged on
+  the control's own name (send, delete → approval; pay, order → refused) and Enter needs approval. It never types
   passwords, PINs, OTPs or card numbers. **Stop now**, the desktop tray and Ctrl+Shift+F12 stop everything.
 
 ## Web, desktop and phone apps
@@ -96,7 +97,9 @@ Every tool an agent calls goes through one gateway with four levels:
 ## Data protection
 
 - Memory never learns secrets (a sensitive-data check runs first); everything can be seen, edited, exported
-  (encrypted) or erased on the Memory page.
+  (encrypted) or erased on the Memory page. Once an agent run has read text written by someone else, saving a
+  memory or procedure needs the owner's approval.
+- A command approval lists, and is bound to, the files agents changed since the last command.
 - Backups are checksummed, can be encrypted with `JARVIS_BACKUP_PASSPHRASE`, and are proved by restoring them.
 - Tests and docs use invented sample data only.
 
@@ -114,9 +117,9 @@ Every tool an agent calls goes through one gateway with four levels:
 | High | Chat could read any web page without the L3 approval, because chat did not run the tool's `assess` hook. An injected email could make it send inbox details to another site. | **Fixed** in v0.19.0, regression test |
 | High | The Browser Agent could open `localhost`, home-network and cloud-metadata addresses | **Fixed** in v0.19.0, regression tests |
 | Medium | DNS rebinding between the host check and the connection in `fetch_page` | **Fixed** in v0.19.0, regression test |
-| Medium | Approving a workspace command does not list files an agent changed (L2) just before, such as a test configuration the command will load | Open. Mitigation: turn off "Allow reversible changes without asking" when working on code you do not trust |
-| Medium | Text injected through an earlier step could be saved as a memory or procedure (L2) that steers later runs | Open. Everything saved is visible and erasable on the Memory page |
-| Medium | Desktop clicks and typing are a flat L2: fine for the default apps (Notepad, Calculator, Paint), not for a mail or chat app added to `JARVIS_COMPUTER_APPS` | Open. Do not add such apps |
+| Medium | Approving a workspace command did not list files an agent changed (L2) just before, such as a test configuration the command will load | **Fixed** in v0.19.1: the approval lists and is bound to the files agents changed since the last command; if any change after the check, the command is refused and must be asked again. Regression tests |
+| Medium | Text injected through an earlier step could be saved as a memory or procedure (L2) that steers later runs | **Fixed** in v0.19.1: once a run has read anything not written by the owner (default-deny list), saving a memory or procedure needs approval (L3), and the approval says so. Regression tests |
+| Medium | Desktop clicks and typing were a flat L2, so a “Send” or “Delete” button in an added app needed no approval | **Fixed** in v0.19.1: clicks are judged on the control's own name like browser buttons (send, delete, submit → L3; pay, order → L4, refused for the Desktop agent), the name is bound into the approval and checked again when acting, and Enter needs approval. Regression tests, including the real Windows test window |
 
 ## Reporting a vulnerability
 

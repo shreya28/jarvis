@@ -54,7 +54,7 @@ commit 8052333 (all 7 jobs green), plus local runs on the owner's Windows 11 PC.
 
 - Dependencies on 2026-12-30: Python 0 known vulnerabilities; web 0; desktop 0; phone app 3 moderate (`minimatch`
   through Expo's build-time `@expo/fingerprint`, not in the installed app; the fix needs a major Expo upgrade).
-- Independent review of the API: 0 critical, 2 high (both fixed), 4 medium (1 fixed, 3 documented). Details in
+- Independent review of the API: 0 critical, 2 high (both fixed), 4 medium (1 fixed in v0.19.0, 3 fixed in v0.19.1). Details in
   [SECURITY.md](../SECURITY.md#how-this-was-checked-phase-19-audit-2026-12-30).
 - New regression tests: chat cannot read an unknown page without approval and cannot supply `_` keys; only
   public addresses count as public (loopback, private, link-local, IPv4-mapped, CGNAT, multicast refused); the

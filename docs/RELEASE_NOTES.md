@@ -9,7 +9,7 @@ own Windows PC**. Every phase is built and passes its tests, and the final audit
 
 It is **not** declared production-ready for anyone else. Four integrations are complete but have run only
 against local stand-ins (Gmail, Calendar, GitHub, Swiggy). A few features are blocked by the providers (LinkedIn,
-bank connections, Blinkit) or by hardware (iOS). Three medium security findings remain open and are documented.
+bank connections, Blinkit) or by hardware (iOS). The three medium security findings the audit left open were fixed the same day in v0.19.1 (below).
 See [known limitations](KNOWN_LIMITATIONS.md).
 
 ## What you get
@@ -49,6 +49,19 @@ Security fixes from the final audit:
 Also new: performance tests, and the full documentation set (installation, configuration, API reference, user
 guide, security, testing report, known limitations, these notes).
 
+## v0.19.1 (2026-12-30)
+
+Fixes for the three medium findings from the audit:
+
+- **Approving a command now shows the files it will run.** It lists the files agents changed since the last
+  command. If any change after you were asked, the command is refused and has to be asked for again.
+- **Outside text can no longer quietly become a memory.** Once a task has read an email, a web page, a repository
+  or anything else written by someone else, saving a memory or a procedure waits for your approval.
+- **Desktop buttons are judged by what they say.** “Send”, “Delete” or “Submit” needs your approval, “Pay” or
+  “Order” is refused, and pressing Enter in an app needs your approval.
+
+No database changes; restart after pulling.
+
 ## Upgrading from v0.18.0
 
 No database changes. Pull, reinstall the API (`pip install -e ".[dev]"`) and the web app (`npm ci`), then restart.
@@ -60,7 +73,7 @@ The new setting `JARVIS_COMPUTER_BROWSER_ALLOW_LOCAL` is for automated tests onl
 2. Connect the services you want, one at a time. Each first real connection is that integration's first live
    run, so check its results.
 3. Keep computer use off unless you are using it, and keep `JARVIS_COMPUTER_APPS` to the default apps.
-4. When working on code you do not trust in the workspace, turn off "Allow reversible changes without asking".
+4. Read the files a command approval lists before approving code you do not trust.
 
 ## Verification
 

@@ -231,6 +231,70 @@ async def _remember(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     return {"saved": result.outcome, "id": str(result.item.id), "subject": result.item.subject}
 
 
+# Tools whose results hold only the owner's own data or a status line. Any other tool's result can carry text
+# written by someone else (an email, a web page, a repository, a job post, a bank narration…), which could
+# try to plant a "memory" or a "procedure". Once a run has read such text, saving one needs the owner's
+# approval (security audit, Phase 19 follow-up). Default-deny: a tool not listed here counts as outside text.
+OWNER_ONLY_RESULTS = frozenset(
+    {
+        "get_current_time",
+        "search_memory",
+        "find_procedure",
+        "remember",
+        "save_procedure",
+        "forget_memory",
+        "create_reminder",
+        "productivity_reminders",
+        "tasks_list",
+        "tasks_create",
+        "tasks_update",
+        "tasks_delete",
+        "finance_budgets",
+        "finance_goals",
+        "finance_set_budget",
+        "proactive_monitors",
+        "research_projects",
+        "research_create_project",
+        "research_save_finding",
+        "research_save_document",
+        "career_profile",
+        "career_applications",
+        "career_track",
+        "career_update_stage",
+        "commerce_lists",
+        "commerce_list_add",
+        "list_files",
+    }
+)
+
+
+async def outside_text_read(ctx: ToolContext) -> str | None:
+    """The first tool in this run whose result could hold someone else's text, or None."""
+    from jarvis.modules.agents.models import AgentStep
+
+    if ctx.run_id is None:
+        return "an unknown source"  # no run to check: treat it as outside text
+    steps = (await ctx.session.execute(select(AgentStep).where(AgentStep.run_id == ctx.run_id))).scalars()
+    for step in steps:
+        for call in step.tool_calls or []:
+            tool = str(call.get("tool", ""))
+            if call.get("decision") != "deny" and tool not in OWNER_ONLY_RESULTS:
+                return tool
+    return None
+
+
+async def _memory_assess(ctx: ToolContext, args: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    source = await outside_text_read(ctx)
+    if source is None:
+        return 2, args
+    return 3, {**args, "_after": source}
+
+
+def _after_note(args: dict[str, Any]) -> str:
+    after = _s(args, "_after", 60)
+    return f" (this task read outside text first, via {after}; check it is really yours)" if after else ""
+
+
 async def _forget_memory(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     from jarvis.modules.memory.models import MemoryItem
     from jarvis.modules.memory.service import normalize_subject, prune_entities
@@ -459,10 +523,68 @@ async def _delete_file(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]
     return await _workspace_call(ctx, go)
 
 
+CHANGED_LIST_LIMIT = 200
+
+
+async def changed_by_agents(session: AsyncSession, project_id: uuid.UUID) -> list[str]:
+    """Files agents changed in a project since its last command, as "path@vN" (latest version per path).
+
+    A command runs whatever is in the folder, so approving it means approving those files too: they are
+    bound into the approval and shown in it (security audit, Phase 19 follow-up)."""
+    from jarvis.modules.workspace.models import CommandRun, FileVersion
+
+    last = (
+        await session.execute(
+            select(func.max(CommandRun.created_at)).where(CommandRun.project_id == project_id)
+        )
+    ).scalar_one_or_none()
+    query = select(FileVersion.path, func.max(FileVersion.version)).where(
+        FileVersion.project_id == project_id,
+        FileVersion.actor.notin_(("owner", "external")),
+        FileVersion.command_id.is_(None),
+    )
+    if last is not None:
+        query = query.where(FileVersion.created_at > last)
+    rows = (await session.execute(query.group_by(FileVersion.path).order_by(FileVersion.path))).all()
+    return [f"{path}@v{version}" for path, version in rows][:CHANGED_LIST_LIMIT]
+
+
+def command_assess(
+    project_of: Callable[[ToolContext], Awaitable[uuid.UUID | None]],
+) -> Callable[[ToolContext, dict[str, Any]], Awaitable[tuple[int, dict[str, Any]]]]:
+    async def assess(ctx: ToolContext, args: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        project_id = await project_of(ctx)
+        changed = await changed_by_agents(ctx.session, project_id) if project_id else []
+        return 3, {**args, "_changed": changed}
+
+    return assess
+
+
+async def _ctx_project(ctx: ToolContext) -> uuid.UUID | None:
+    project = await _project(ctx)
+    return project.id if project is not None else None
+
+
+def command_summary(args: dict[str, Any], where: str) -> str:
+    text = f"Run the command “{_s(args, 'command', 160)}” {where}"
+    changed = [str(c) for c in (args.get("_changed") or [])]
+    if changed:
+        shown = ", ".join(c.rsplit("@", 1)[0] for c in changed[:6])
+        more = f" and {len(changed) - 6} more" if len(changed) > 6 else ""
+        text += f". It runs files agents changed since the last command: {shown}{more}"
+    return text
+
+
 async def _run_command(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     from jarvis.modules.workspace import commands
 
     async def go(project: Any) -> dict[str, Any]:
+        changed = await changed_by_agents(ctx.session, project.id)
+        if changed != [str(c) for c in (args.get("_changed") or [])]:
+            return {
+                "error": "Files in the project changed since this command was checked, so the approval no "
+                "longer covers what would run. Ask for the command again."
+            }
         row, plan = await commands.create(
             ctx.session,
             project,
@@ -581,7 +703,8 @@ TOOLS: dict[str, Tool] = {
             },
             2,
             _remember,
-            summarize=lambda a: f"Remember “{_s(a, 'subject')}: {_s(a, 'content')}”",
+            summarize=lambda a: f"Remember “{_s(a, 'subject')}: {_s(a, 'content')}”" + _after_note(a),
+            assess=_memory_assess,
         ),
         Tool(
             "create_reminder",
@@ -621,7 +744,12 @@ TOOLS: dict[str, Tool] = {
             },
             2,
             _save_procedure,
-            summarize=lambda a: f"Save the procedure “{_s(a, 'name')}”",
+            summarize=lambda a: (
+                f"Save the procedure “{_s(a, 'name')}”: "
+                + "; ".join(str(x)[:80] for x in (a.get("steps") or [])[:5])
+                + _after_note(a)
+            ),
+            assess=_memory_assess,
         ),
         # ---- L3: destructive
         Tool(
@@ -703,7 +831,8 @@ TOOLS: dict[str, Tool] = {
             {"type": "object", "properties": {"command": _TEXT}, "required": ["command"]},
             3,
             _run_command,
-            summarize=lambda a: f"Run the command “{_s(a, 'command', 200)}” in the project folder",
+            summarize=lambda a: command_summary(a, "in the project folder"),
+            assess=command_assess(_ctx_project),
         ),
         # ---- Integrations that are not built yet: listed honestly, refused by the gateway.
         _blocked(

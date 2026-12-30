@@ -2,6 +2,16 @@
 
 All notable changes. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [0.19.1] — 2026-12-30
+
+### Security — the three medium findings left open by the Phase 19 audit
+- Workspace and computer-folder command approvals list the files agents changed since the last command, and are bound to them (`_changed`). If any change after the check, the command is refused and must be asked for again.
+- Saving a memory or a procedure needs the owner's approval (L3) once the run has used any tool whose result can hold someone else's text (default-deny list `OWNER_ONLY_RESULTS`). The approval says which tool read it. The Document Agent's cap rises to L3 so it can ask rather than be refused.
+- Desktop clicks are judged on the real control (`press_level`, as for browser buttons). The control's name is bound into the approval and checked again when acting, and Enter needs approval. The test window gained a Send button.
+
+### Changed
+- Version 0.19.1 in the API, web, desktop and phone packages.
+
 ## [0.19.0] — 2026-12-30
 
 ### Security — Phase 19 (final audit)

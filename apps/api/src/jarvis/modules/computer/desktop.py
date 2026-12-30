@@ -173,6 +173,18 @@ class DesktopManager:
     async def observe(self, user_id: uuid.UUID, handle: int) -> dict[str, Any]:
         return await self._run(lambda: self._observe(self._get(user_id, handle)))
 
+    async def describe(self, user_id: uuid.UUID, handle: int, ref: int) -> dict[str, str] | None:
+        """What control `ref` says it is right now (name and type), or None if it is gone."""
+
+        def go() -> dict[str, str] | None:
+            try:
+                ctrl = self._find(self._get(user_id, handle), ref)
+            except policy.PolicyError:
+                return None
+            return {"label": (ctrl.Name or "")[:120], "type": ctrl.ControlTypeName.removesuffix("Control")}
+
+        return await self._run(go)
+
     async def click(self, user_id: uuid.UUID, handle: int, ref: int) -> dict[str, Any]:
         def go() -> dict[str, Any]:
             import uiautomation as auto

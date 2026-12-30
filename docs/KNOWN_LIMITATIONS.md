@@ -1,4 +1,4 @@
-# Known limitations (v0.19.0)
+# Known limitations (v0.19.1)
 
 What JARVIS does not do, does not yet do, or has not been tried against for real. "Tested against a stand-in"
 means the integration is complete and tested against a local imitation of the service that follows its
@@ -43,14 +43,13 @@ Exposing it beyond `127.0.0.1` is unsupported.
 See [SECURITY.md](../SECURITY.md) for the full audit.
 
 - The workspace command runner is allow-listed but **not a sandbox**: an approved command runs with your Windows
-  account. Approving a command does not list files an agent changed just before it (L2), such as a test
-  configuration the command will load. When working on code you do not trust, turn off "Allow reversible changes
-  without asking" on the Agents page.
+  account. The approval lists the files agents changed since the last command, but it cannot tell you whether
+  that code is safe; read them before approving code you do not trust.
 - Prompt injection (instructions hidden in email, web pages or repositories) cannot be ruled out with language
-  models. Anything consequential still needs your approval, but reversible saves (memories, procedures, drafts)
-  are automatic by default; review them on the Memory page.
-- Desktop clicks and typing are L2 for the default apps (Notepad, Calculator, Paint). Do not add mail, chat or
-  payment apps to `JARVIS_COMPUTER_APPS`.
+  models. Anything consequential still needs your approval. After a task has read outside text, saving a memory
+  or procedure also needs it; other reversible saves (drafts, notes, files) stay automatic by default.
+- Desktop clicks are judged by the control's name (“Send”, “Delete”, “Pay”). A control with no name, or an icon
+  button named only by a picture, is judged L2, so keep mail, chat and payment apps out of `JARVIS_COMPUTER_APPS`.
 - The Browser Agent's network guard does not filter WebSocket connections opened by a page, or a name that
   resolves differently for Chromium than for the check a moment earlier.
 - Stored service tokens are sealed with a key derived from `JARVIS_SECRET_KEY`; memories, finance records and

@@ -488,6 +488,25 @@ async def test_desktop_controls_only_its_own_window(capp: FastAPI, cclient: http
         actor="desktop",
     )
     assert pressed["verified"] is True
+    # “Send” is judged on the control itself: L3, so a direct run or an L2 clearance is refused.
+    send = {"window": window, "ref": ref_of(pressed, "Send")}
+    async with capp.state.db.sessionmaker() as s:
+        ctx = ToolContext(session=s, user_id=uid, timezone="UTC", actor="desktop")
+        ok, res = await run_tool(ctx, "desktop_click", json.dumps(send), cleared_level=2)
+        assert not ok and "approval" in res["error"]
+    refused = await call(capp, uid, "desktop_click", send, actor="desktop", level=2)
+    assert refused.get("refused") is True, refused
+    enter = await call(capp, uid, "desktop_keys", {"window": window, "keys": "Enter"}, actor="desktop")
+    assert enter.get("refused") is True, enter
+    sent = await call(
+        capp,
+        uid,
+        "desktop_click",
+        {**send, "_label": "Send", "expect": {"text_present": "Status: sent"}},
+        actor="desktop",
+        level=3,
+    )
+    assert sent["verified"] is True
     status = (await cclient.get(f"{C}/status", headers=h)).json()
     assert status["windows"] == [{"handle": window, "app": "testpad"}]
 
@@ -672,7 +691,12 @@ async def test_checkpoint_10_desktop_agent_opens_an_app_creates_a_file_and_runs_
         ("computer_run_command", "approval"),
     ]
     ap = (await cclient.get(AP, headers=h)).json()["items"][0]
-    assert ap["summary"] == "Run “python hello.py” in the computer folder" and ap["level"] == 3
+    # The approval names the file the agent just wrote, which the command will run.
+    assert ap["summary"] == (
+        "Run the command “python hello.py” in the computer folder. It runs files agents changed since the "
+        "last command: hello.py"
+    )
+    assert ap["level"] == 3 and ap["arguments"]["_changed"] == ["hello.py@v1"]
     await cclient.post(f"{AP}/{ap['id']}/approve", headers=h, json={})
     await drain(capp)
     assert (await detail(cclient, h, run_id))["status"] == "completed"
