@@ -86,7 +86,7 @@ function ControlsPanel({ prefs, overview, onChange }: { prefs: Prefs; overview: 
           <p className="mt-0.5 text-[13px] text-muted">
             {q.enabled ? `${q.start} to ${q.end} (${overview.timezone}). Notifications found then wait until quiet hours end.` : "Off. Notifications arrive as soon as something is found."}
             {overview.in_quiet_hours && overview.quiet_until ? ` Quiet now, until ${whenText(overview.quiet_until)}.` : ""}{" "}
-            <Link href="/settings" className="text-accent underline-offset-2 hover:underline">
+            <Link href="/settings" className="text-accent underline underline-offset-2">
               Change in Settings
             </Link>
           </p>
@@ -435,7 +435,7 @@ function FeedPanel({ reloadKey }: { reloadKey: number }) {
         <ul className="mt-2 divide-y divide-border">
           {feed.data.slice(0, 20).map((f, i) => (
             <li key={`${f.at}-${i}`} className="py-2.5 text-sm">
-              <p className="text-ink">{f.link ? <Link href={f.link} className="hover:underline">{f.title}</Link> : f.title}</p>
+              <p className="text-ink">{f.link ? <Link href={f.link} className="underline underline-offset-2">{f.title}</Link> : f.title}</p>
               {f.body && <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-ink-2">{f.body}</p>}
               <p className="mt-0.5 text-[12px] text-muted">
                 {f.monitor} · {whenText(f.at)}
